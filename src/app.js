@@ -1,0 +1,652 @@
+/* Ks Hàn PHATECO – giao diện. Phụ thuộc: KSCore, KSIO, KSDocx, KSSample, KSStore */
+(function () {
+  'use strict';
+  const C = window.KSCore, IO = window.KSIO;
+  let S = null; // state
+  const $ = s => document.querySelector(s);
+  const esc = v => String(v === null || v === undefined ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const uid = p => p + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const now = () => new Date().toISOString();
+  const fmtDate = s => s ? new Date(s).toLocaleString('vi-VN') : '';
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const n2 = (x, d = 2) => x === null || x === undefined || x === '' || isNaN(x) ? '—' : Number(x).toLocaleString('vi-VN', { maximumFractionDigits: d, minimumFractionDigits: 0 });
+  function toast(msg, ms) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', ms || 2600); }
+  const go = h => { if (location.hash === h) route(); else location.hash = h; };
+
+
+  // ---------- hộp thoại trong trang (thay alert/confirm/prompt – chạy được cả trên điện thoại và khung nhúng) ----------
+  const EMBED = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+  function uiDialog(msg, withInput, okOnly) {
+    return new Promise(res => {
+      const d = document.createElement('div'); d.className = 'modal';
+      d.innerHTML = `<div class="mbox" role="dialog" aria-modal="true"><p>${esc(msg)}</p>${withInput ? `<input id="mdin" type="${withInput === 'pin' ? 'password' : 'text'}">` : ''}<div class="bar" style="justify-content:flex-end">${okOnly ? '' : '<button class="btn" id="mdno">Huỷ</button>'}<button class="btn pri" id="mdok">Đồng ý</button></div></div>`;
+      document.body.appendChild(d);
+      const inp = d.querySelector('#mdin'); (inp || d.querySelector('#mdok')).focus();
+      const done = v => { d.remove(); res(v); };
+      d.querySelector('#mdok').onclick = () => done(withInput ? inp.value : true);
+      const no = d.querySelector('#mdno'); if (no) no.onclick = () => done(withInput ? null : false);
+      d.addEventListener('keydown', e => { if (e.key === 'Enter') d.querySelector('#mdok').click(); if (e.key === 'Escape') done(withInput ? null : false); });
+    });
+  }
+  const uiConfirm = m => uiDialog(m, false);
+  const uiPrompt = (m, pin) => uiDialog(m, pin ? 'pin' : true);
+  const uiAlert = m => uiDialog(m, false, true);
+  const EMBED_MSG = 'Bản xem mẫu trên claude.ai không cho tải tệp hoặc in. Hãy dùng bản trên máy (mở index.html) để xuất Word, PDF, CSV và sao lưu.';
+  const STATUS = { draft: 'Nháp', review: 'Chờ duyệt', issued: 'Ban hành', returned: 'Trả lại', superseded: 'Đã thay thế' };
+  const stBadge = s => `<span class="b st-${s}">${STATUS[s] || s}</span>`;
+  const resBadge = s => ({ pass: '<span class="b pass">Đạt</span>', fail: '<span class="b fail">Không đạt</span>', missing: '<span class="b missing">Thiếu dữ liệu</span>' })[s] || '';
+  const CONF = '<span class="b conf" title="Quy tắc chưa được kỹ sư đối chiếu với bản tiêu chuẩn">Cần kỹ sư xác nhận</span>';
+  const SAMPLE = '<span class="b sample">DỮ LIỆU MẪU</span>';
+
+  // ---------- trạng thái ----------
+  function blank() {
+    return { schema: 1, created: now(), lastBackup: null,
+      settings: { company: 'CÔNG TY PHATECO', address: '', logo: '', counters: {}, users: [
+        { id: 'u-eng', name: 'Kỹ sư hàn (mẫu)', role: 'engineer', title: 'Kỹ sư hàn', pin: '' },
+        { id: 'u-qa', name: 'Trưởng phòng QA/QC (mẫu)', role: 'approver', title: 'Trưởng phòng QA/QC – Welding Coordinator', pin: '' }], currentUser: 'u-eng' },
+      pqrs: [], reqs: [], wpss: [], boms: [], rules: {}, factors: null };
+  }
+  function loadSample(st) {
+    const sm = window.KSSample;
+    sm.pqrs.forEach(p => { if (st.pqrs.some(x => x.pqrNo === p.pqrNo)) return; const d = clone(p); d.history = []; hist(d, 'Tạo dữ liệu mẫu', 'Nạp dữ liệu mẫu', 'Hệ thống'); d.issuedBy = 'Dữ liệu mẫu'; st.pqrs.push(d); });
+    sm.reqs.forEach(r => { if (st.reqs.some(x => x.id === r.id)) return; const d = clone(r); d.history = []; hist(d, 'Tạo dữ liệu mẫu', '', 'Hệ thống'); st.reqs.push(d); });
+    if (!st.boms.some(b => b.id === 'bom-s1')) st.boms.push({ id: 'bom-s1', sample: true, name: 'Dự toán mẫu – Bồn chứa 50 m³', reqId: 'req-s1', contingency: '', joints: clone(sm.joints), history: [] });
+  }
+  const me = () => S.settings.users.find(u => u.id === S.settings.currentUser) || S.settings.users[0];
+  const isApprover = () => ['approver', 'admin'].includes(me().role);
+  async function save() { try { await KSStore.save(S); } catch (e) { if (EMBED) { if (!save.warned) { save.warned = 1; toast('Bản xem mẫu: dữ liệu chỉ giữ đến khi đóng trang', 5000); } } else toast('LỖI: không lưu được dữ liệu – ' + e.message, 6000); } }
+  function hist(doc, action, note, by) {
+    doc.history = doc.history || [];
+    const snap = clone(doc); delete snap.history;
+    doc.history.push({ v: doc.history.length + 1, at: now(), by: by || me().name, action, note: note || '', snap });
+  }
+  function rules() { return C.RULES.map(r => ({ ...r, ...(S.rules[r.id] || {}) })); }
+  function factors() { const f = clone(C.FACTORS); const o = S.factors || {}; ['density', 'efficiency'].forEach(k => Object.assign(f[k], o[k] || {})); ['sawFluxRatio', 'contingency', 'confirmed', 'confirmedBy', 'confirmedAt'].forEach(k => { if (o[k] !== undefined) f[k] = o[k]; }); return f; }
+  function nextNo(prefix) { const y = new Date().getFullYear(); const k = prefix + y; S.settings.counters[k] = (S.settings.counters[k] || 0) + 1; return `${prefix}-${y}-${String(S.settings.counters[k]).padStart(3, '0')}`; }
+
+  // ---------- form helpers ----------
+  const getp = (o, p) => p.split('.').reduce((a, k) => (a === null || a === undefined) ? undefined : a[k], o);
+  function setp(o, p, v) { const ks = p.split('.'); let a = o; ks.slice(0, -1).forEach((k, i) => { if (a[k] === undefined || a[k] === null) a[k] = /^\d+$/.test(ks[i + 1]) ? [] : {}; a = a[k]; }); a[ks[ks.length - 1]] = v; }
+  function F(obj, label, path, o = {}) {
+    const v = getp(obj, path); const id = 'f_' + path.replace(/\./g, '_');
+    const cls = 'f' + (o.req ? ' req' : '');
+    if (o.type === 'check') return `<label class="cb"><input type="checkbox" data-p="${path}" data-t="bool" ${v ? 'checked' : ''}> ${esc(label)}</label>`;
+    if (o.options) return `<label class="${cls}"><span>${esc(label)}</span><select id="${id}" data-p="${path}">${o.blank === false ? '' : '<option value="">—</option>'}${o.options.map(x => { const [val, txt] = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(val)}" ${String(v) === String(val) ? 'selected' : ''}>${esc(txt)}</option>`; }).join('')}</select></label>`;
+    if (o.type === 'area') return `<label class="${cls}" style="grid-column:1/-1"><span>${esc(label)}</span><textarea data-p="${path}">${esc(v)}</textarea></label>`;
+    return `<label class="${cls}"><span>${esc(label)}</span><input id="${id}" data-p="${path}" ${o.type === 'num' ? 'data-t="num" inputmode="decimal"' : ''} ${o.type === 'date' ? 'type="date"' : ''} value="${esc(v)}" placeholder="${esc(o.ph || '')}"></label>`;
+  }
+  function readForm(root, base) {
+    const o = clone(base || {});
+    root.querySelectorAll('[data-p]').forEach(el => {
+      let v;
+      if (el.dataset.t === 'bool') v = el.checked;
+      else if (el.dataset.t === 'num') { const s = el.value.trim(); v = s === '' ? '' : Number(s.replace(',', '.')); if (s !== '' && isNaN(v)) v = s; }
+      else v = el.value;
+      setp(o, el.dataset.p, v);
+    });
+    if (o.processes) o.processes = o.processes.filter(Boolean);
+    return o;
+  }
+  const PROC_OPTS = C.PROCESSES.map(p => [p.code, `${p.code} – ${p.iso} – ${p.name}`]);
+  const PWHT_OPTS = C.PWHT_CLASSES.map(p => [p.code, p.name]);
+  const PNO_OPTS = ['1', '3', '4', '5A', '5B', '5C', '6', '7', '8', '9A', '9B', '10A', '10H', '11A', '15E', '21', '22', '23', '25', '31', '41', '51'];
+  const FNO_OPTS = ['1', '2', '3', '4', '5', '6', '21', '22', '23', '31', '41', '43', '51'];
+  const ANO_OPTS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
+
+  function bmFields(o, k, lbl) {
+    return `<fieldset><legend>${lbl}</legend><div class="fg">${F(o, 'Mác vật liệu (Spec/Grade)', k + '.spec', { ph: 'SA-516 Gr.70' })}${F(o, 'P-No. (QW-422)', k + '.pno', { options: PNO_OPTS, req: true })}${F(o, 'Group No.', k + '.gno', { ph: '1, 2…' })}</div></fieldset>`;
+  }
+  function procRows(o, mode) { // mode: pqr | req | wps
+    const ps = o.processes && o.processes.length ? o.processes : [{}];
+    return ps.map((p, i) => {
+      const b = `processes.${i}.`;
+      let h = `<div class="proc-row"><div class="bar"><b>Quá trình ${i + 1}</b>${ps.length > 1 ? `<button type="button" class="btn sm danger" data-delproc="${i}">Xoá</button>` : ''}</div><div class="fg">`;
+      h += F(o, 'Quá trình hàn', b + 'code', { options: PROC_OPTS, req: true });
+      h += F(o, mode === 'pqr' ? 'Chiều dày đắp t (mm)' : 'Chiều dày đắp t (mm) – để trống nếu 1 quá trình', b + 't', { type: 'num', req: mode === 'pqr' });
+      h += F(o, 'F-No. (QW-432)', b + 'fno', { options: FNO_OPTS, req: true }) + F(o, 'A-No. (QW-442)', b + 'ano', { options: ANO_OPTS, req: true });
+      h += F(o, 'Khí bảo vệ (Shielding gas)', b + 'gas', { ph: 'Ar 99.99% / CO2 100%' });
+      if (mode !== 'req') {
+        h += F(o, 'SFA No.', b + 'sfa', { ph: '5.1' }) + F(o, 'AWS Class', b + 'aws', { ph: 'E7018' }) + F(o, 'Đường kính que/dây (mm)', b + 'dia') +
+          F(o, 'Lưu lượng khí (L/phút)', b + 'gasFlow') + F(o, 'Loại dòng (AC/DC)', b + 'current', { options: ['AC', 'DC'] }) + F(o, 'Cực tính (Polarity)', b + 'polarity', { options: ['EP', 'EN', '—'] }) +
+          F(o, 'Dòng điện (A)', b + 'amps', { ph: '90-160' }) + F(o, 'Điện áp (V)', b + 'volts', { ph: '20-26' }) + F(o, 'Tốc độ hàn (mm/phút)', b + 'speed', { ph: '80-150' });
+      }
+      h += F(o, mode === 'pqr' ? 'Nhiệt lượng thực tế (kJ/mm)' : 'Nhiệt lượng max (kJ/mm)', b + 'heatInput', { type: 'num' });
+      return h + '</div></div>';
+    }).join('') + `<button type="button" class="btn sm" id="addproc">+ Thêm quá trình</button>`;
+  }
+  function bindProc(root, getObj, rerender) {
+    root.querySelectorAll('[data-delproc]').forEach(b => b.onclick = () => { const o = getObj(); o.processes.splice(+b.dataset.delproc, 1); rerender(o); });
+    const a = root.querySelector('#addproc'); if (a) a.onclick = () => { const o = getObj(); o.processes = o.processes || []; o.processes.push({}); rerender(o); };
+  }
+
+  // ---------- bảng kết quả kiểm tra ----------
+  function checkTable(res) {
+    if (!res.rows.length) return '<p class="mu">Không có dòng kiểm tra.</p>';
+    return `<div class="scroll"><table><tr><th>Biến số</th><th>Yêu cầu/WPS</th><th>PQR</th><th>Kết quả</th><th>Điều khoản</th><th>Ghi chú</th></tr>${res.rows.map(r =>
+      `<tr><td>${esc(r.item)}</td><td>${esc(r.req)}</td><td>${esc(r.pqr)}</td><td>${resBadge(r.status)}${r.confirm ? '<br>' + CONF : ''}</td><td class="nowrap">ASME IX ${esc(r.clause)}</td><td>${esc(r.note)}</td></tr>`).join('')}</table></div>`;
+  }
+
+  // ---------- workflow ----------
+  function workflowBar(doc, kind, canSubmit, why) {
+    const st = doc.status || 'draft'; const b = [];
+    if (st === 'draft' || st === 'returned') {
+      b.push(`<button class="btn" data-wf="edit">Sửa</button>`);
+      b.push(`<button class="btn pri" data-wf="submit" ${canSubmit ? '' : 'disabled'} title="${esc(why || '')}">Gửi duyệt</button>`);
+      if (!(doc.history || []).some(h => /Ban hành/.test(h.action))) b.push(`<button class="btn danger" data-wf="delete">Xoá</button>`);
+    }
+    if (st === 'review') {
+      if (isApprover()) { b.push(`<button class="btn ok" data-wf="approve">Duyệt – Ban hành</button>`); b.push(`<button class="btn danger" data-wf="return">Trả lại</button>`); }
+      else b.push(`<span class="mu">Đang chờ người duyệt. Chọn người dùng có quyền duyệt ở góc trên để duyệt.</span>`);
+      if (isApprover() || me().id === doc.submittedById || me().name === doc.submittedBy) b.push(`<button class="btn" data-wf="recall">Rút về nháp</button>`);
+    }
+    if (st === 'issued') b.push(`<button class="btn" data-wf="revise">Tạo sửa đổi (Rev ${(+doc.rev || 0) + 1})</button>`);
+    let h = `<div class="bar">${b.join('')}</div>`;
+    if (!canSubmit && (st === 'draft' || st === 'returned') && why) h += `<div class="err">Chưa gửi duyệt được: ${esc(why)}</div>`;
+    if (st === 'returned' && doc.returnReason) h += `<div class="err">Bị trả lại: ${esc(doc.returnReason)}</div>`;
+    return h;
+  }
+  function bindWorkflow(doc, coll, kind, onEdit) {
+    document.querySelectorAll('[data-wf]').forEach(btn => btn.onclick = async () => {
+      const a = btn.dataset.wf;
+      if (a === 'edit') return onEdit();
+      if (a === 'delete') { if (!await uiConfirm('Xoá tài liệu nháp này?')) return; S[coll] = S[coll].filter(x => x.id !== doc.id); await save(); toast('Đã xoá'); return go('#/' + kind); }
+      if (a === 'submit') { doc.status = 'review'; doc.submittedBy = me().name; doc.submittedById = me().id; hist(doc, 'Gửi duyệt'); }
+      if (a === 'recall') { if (!isApprover() && me().id !== doc.submittedById && me().name !== doc.submittedBy) return uiAlert('Chỉ người gửi duyệt hoặc người duyệt được rút về nháp.'); doc.status = 'draft'; hist(doc, 'Rút về nháp'); }
+      if (a === 'approve') {
+        if ([doc.createdBy, doc.submittedBy].includes(me().name) || [doc.createdById, doc.submittedById].includes(me().id)) return uiAlert('Người duyệt phải khác người lập và người gửi duyệt (' + [doc.createdBy, doc.submittedBy].filter(Boolean).join(', ') + ').');
+        if (!await uiConfirm(`Xác nhận ${me().name} duyệt và ban hành? Sau khi ban hành, tài liệu bị khoá sửa.`)) return;
+        doc.status = 'issued'; doc.issuedBy = me().name; doc.issuedTitle = me().title || ''; doc.issuedAt = now(); doc.returnReason = '';
+        S[coll].forEach(x => { if (x.id !== doc.id && x.status === 'issued' && numberOf(x) === numberOf(doc)) { x.status = 'superseded'; hist(x, 'Đã thay thế', 'Bởi Rev ' + doc.rev); } });
+        hist(doc, 'Ban hành', 'Duyệt bởi ' + me().name);
+      }
+      if (a === 'return') { const r = await uiPrompt('Lý do trả lại (bắt buộc):'); if (!r || !r.trim()) return toast('Phải nhập lý do'); doc.status = 'returned'; doc.returnReason = r.trim(); hist(doc, 'Trả lại', r.trim()); }
+      if (a === 'revise') {
+        const nd = clone(doc); nd.id = uid(kind); nd.rev = (+doc.rev || 0) + 1; nd.status = 'draft'; nd.prevId = doc.id; nd.issuedBy = ''; nd.issuedAt = ''; nd.createdBy = me().name; nd.createdById = me().id; nd.createdTitle = me().title || ''; nd.history = []; nd.sample = false;
+        hist(nd, 'Tạo sửa đổi', 'Từ Rev ' + (doc.rev || 0)); S[coll].push(nd); await save(); toast('Đã tạo Rev ' + nd.rev); return go(`#/${kind}/${nd.id}`);
+      }
+      await save(); route();
+    });
+  }
+  const numberOf = d => d.pqrNo || d.wpsNo;
+  function historyBox(doc) {
+    const hs = (doc.history || []).slice().reverse();
+    return `<details class="box"><summary><b>Lịch sử phiên bản (${hs.length})</b></summary><div class="scroll"><table><tr><th>#</th><th>Thời gian</th><th>Người</th><th>Hành động</th><th>Ghi chú</th><th>Thay đổi</th></tr>${hs.map((h, i) => {
+      const prev = hs[i + 1]; const diff = prev ? diffKeys(prev.snap, h.snap) : '';
+      return `<tr><td>${h.v}</td><td class="nowrap">${fmtDate(h.at)}</td><td>${esc(h.by)}</td><td>${esc(h.action)}</td><td>${esc(h.note)}</td><td class="mu">${esc(diff)}</td></tr>`;
+    }).join('')}</table></div></details>`;
+  }
+  function diffKeys(a, b) {
+    const out = []; const walk = (x, y, p) => {
+      if (typeof x === 'object' && x && typeof y === 'object' && y) { new Set([...Object.keys(x), ...Object.keys(y)]).forEach(k => walk(x[k], y[k], p ? p + '.' + k : k)); }
+      else if (JSON.stringify(x) !== JSON.stringify(y) && !/^(status|history|submittedBy|issued|returnReason)/.test(p)) out.push(`${p}: ${x === undefined ? '' : x} → ${y === undefined ? '' : y}`);
+    }; walk(a || {}, b || {}, ''); return out.slice(0, 8).join('; ') + (out.length > 8 ? ` (+${out.length - 8})` : '');
+  }
+
+  // ---------- Tổng quan ----------
+  function pageHome() {
+    const unconf = rules().filter(r => !r.confirmed).length;
+    const cnt = (arr, f) => arr.filter(f).length;
+    const days = S.lastBackup ? Math.floor((Date.now() - new Date(S.lastBackup)) / 864e5) : null;
+    return `<section class="hero"><h1>Trợ lý Kỹ sư hàn</h1><p>Từ yêu cầu dự án đến preWPS, WPS và dự toán vật tư hàn – có kiểm soát, truy được nguồn điều khoản và PQR. Giai đoạn 1 theo ASME IX.</p></section>
+    ${unconf ? `<div class="warn">${unconf}/${C.RULES.length} quy tắc kỹ thuật chưa được kỹ sư xác nhận. Mọi kết quả dùng các quy tắc này mang nhãn ${CONF}. <a href="#/rules">Xem và xác nhận</a></div>` : ''}
+    ${days === null || days > 7 ? `<div class="warn">Dữ liệu chỉ lưu trên trình duyệt của máy này. ${days === null ? 'Chưa sao lưu lần nào.' : 'Lần sao lưu gần nhất ' + days + ' ngày trước.'} <a href="#/settings">Sao lưu ngay</a></div>` : ''}
+    <div class="stats">
+      <a class="stat" href="#/pqr"><b>${cnt(S.pqrs, p => p.status === 'issued')}</b><small>PQR ban hành / ${S.pqrs.length} tổng</small></a>
+      <a class="stat" href="#/req"><b>${S.reqs.length}</b><small>Yêu cầu dự án</small></a>
+      <a class="stat" href="#/wps"><b>${cnt(S.wpss, w => w.kind === 'preWPS' && w.status !== 'superseded')}</b><small>preWPS</small></a>
+      <a class="stat" href="#/wps"><b>${cnt(S.wpss, w => w.kind === 'WPS' && w.status === 'issued')}</b><small>WPS ban hành</small></a>
+      <a class="stat" href="#/wps"><b>${cnt([...S.pqrs, ...S.wpss], d => d.status === 'review')}</b><small>Chờ duyệt</small></a>
+    </div>
+    <h2>Bắt đầu</h2><div class="grid">
+      <a class="stat" href="#/req/new"><b>📝</b>Nhập yêu cầu dự án → tìm PQR → preWPS</a>
+      <a class="stat" href="#/pqr/new"><b>📁</b>Nhập PQR mới</a>
+      <a class="stat" href="#/pqr/import"><b>📥</b>Nhập nhiều PQR từ Excel/CSV</a>
+      <a class="stat" href="#/bom/new"><b>📦</b>Dự toán vật tư hàn</a></div>
+    <p class="mu" style="margin-top:16px">Nguyên tắc: AI và ứng dụng chỉ đề xuất; PQR, WPS chỉ có hiệu lực khi người có thẩm quyền duyệt ban hành. Giai đoạn 2 (chưa có): ghi thông số khi hàn PQR/thợ, phiếu yêu cầu thử, đọc kết quả từ ảnh/PDF, đánh giá và cấp thẻ thợ hàn.</p>`;
+  }
+
+  // ---------- PQR ----------
+  function pqrList() {
+    const q = pqrList.q || (pqrList.q = {});
+    const procs = [...new Set(S.pqrs.flatMap(p => (p.processes || []).map(x => x.code)))];
+    let list = S.pqrs.filter(p => {
+      if (q.text && !JSON.stringify([p.pqrNo, p.bm1, p.bm2, (p.processes || []).map(x => x.aws)]).toLowerCase().includes(q.text.toLowerCase())) return false;
+      if (q.proc && !(p.processes || []).some(x => x.code === q.proc)) return false;
+      if (q.pno && ![p.bm1 && p.bm1.pno, p.bm2 && p.bm2.pno].includes(q.pno)) return false;
+      if (q.fno && !(p.processes || []).some(x => String(x.fno) === q.fno)) return false;
+      if (q.thk !== undefined && q.thk !== '') { const rg = C.thicknessRange(p.T, q.impact === 'y'); const tk = Number(String(q.thk).replace(',', '.')); if (!rg || isNaN(tk) || tk < rg.min || tk > rg.max) return false; }
+      if (q.impact === 'y' && !p.impact) return false;
+      if (q.pwht && p.pwht !== q.pwht) return false;
+      if (q.status && p.status !== q.status) return false;
+      return true;
+    });
+    const sel = (k, opts, lbl) => `<label class="f"><span>${lbl}</span><select data-q="${k}"><option value="">Tất cả</option>${opts.map(o => { const [v, t] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${q[k] === v ? 'selected' : ''}>${esc(t)}</option>`; }).join('')}</select></label>`;
+    return `<h1>Kho PQR</h1><div class="bar"><a class="btn pri" href="#/pqr/new">+ Nhập PQR</a><a class="btn" href="#/pqr/import">Nhập từ Excel/CSV</a></div>
+    <div class="box"><div class="filters">
+      <label class="f"><span>Tìm (số PQR, mác vật liệu, AWS)</span><input data-q="text" value="${esc(q.text || '')}"></label>
+      ${sel('proc', procs, 'Quá trình')}${sel('pno', PNO_OPTS, 'P-No.')}${sel('fno', FNO_OPTS, 'F-No.')}
+      <label class="f"><span>Chiều dày cần hàn (mm) nằm trong dải</span><input data-q="thk" inputmode="decimal" value="${esc(q.thk || '')}"></label>
+      ${sel('impact', [['y', 'Có thử va đập']], 'Va đập')}${sel('pwht', PWHT_OPTS, 'PWHT')}${sel('status', Object.entries(STATUS), 'Trạng thái')}
+    </div><button class="btn sm" id="qclear">Xoá bộ lọc</button> <span class="mu">${list.length}/${S.pqrs.length} PQR</span></div>
+    <div class="box scroll"><table><tr><th>Số PQR</th><th>Rev</th><th>Quá trình</th><th>Vật liệu (P-No.)</th><th>T mẫu</th><th>Dải T (QW-451.1)${rules().find(r => r.id === 'R-THK').confirmed ? '' : '<br>' + CONF}</th><th>F-No.</th><th>Va đập</th><th>PWHT</th><th>Trạng thái</th></tr>
+    ${list.map(p => { const rg = C.thicknessRange(p.T, p.impact); return `<tr class="click" data-href="#/pqr/${p.id}"><td><b>${esc(p.pqrNo)}</b> ${p.sample ? SAMPLE : ''}</td><td>${esc(p.rev)}</td><td>${(p.processes || []).map(x => esc(x.code)).join(' + ')}</td><td>${esc(p.bm1 && p.bm1.spec)} (P${esc(p.bm1 && p.bm1.pno)}${p.bm2 && p.bm2.pno !== p.bm1.pno ? ' – P' + esc(p.bm2.pno) : ''})</td><td>${n2(p.T)}</td><td class="nowrap">${rg ? n2(rg.min) + ' – ' + n2(rg.max) : '—'}</td><td>${(p.processes || []).map(x => esc(x.fno)).join('/')}</td><td>${p.impact ? 'Có' : ''}</td><td>${esc(C.pwhtName(p.pwht) || '').slice(0, 18)}</td><td>${stBadge(p.status)}</td></tr>`; }).join('') || '<tr><td colspan="10" class="mu">Không có PQR phù hợp.</td></tr>'}</table></div>`;
+  }
+  function bindPqrList() {
+    document.querySelectorAll('[data-q]').forEach(el => el.oninput = el.onchange = () => { pqrList.q[el.dataset.q] = el.value; const f = document.activeElement && document.activeElement.dataset.q; render(pqrList()); bindPqrList(); if (f) { const e = document.querySelector(`[data-q="${f}"]`); e.focus(); if (e.setSelectionRange && e.type !== 'select-one') e.setSelectionRange(e.value.length, e.value.length); } });
+    $('#qclear').onclick = () => { pqrList.q = {}; route(); };
+  }
+
+  function pqrForm(p) {
+    return `<h1>${p.id ? 'Sửa PQR ' + esc(p.pqrNo) : 'Nhập PQR'}</h1><form id="frm" class="box">
+    <fieldset><legend>Chung</legend><div class="fg">${F(p, 'Số PQR', 'pqrNo', { req: true })}${F(p, 'Rev', 'rev', { type: 'num' })}${F(p, 'Tiêu chuẩn', 'std', { options: ['ASME IX', 'AWS D1.1', 'ISO 15614-1'], blank: false })}${F(p, 'Ngày hàn', 'date', { type: 'date' })}${F(p, 'WPS hỗ trợ (pWPS)', 'wpsRef')}${F(p, 'Kiểu liên kết (Joint)', 'jointType', { ph: 'Giáp mối vát V' })}${F(p, 'Dạng', 'form', { options: ['Tấm', 'Ống'] })}${F(p, 'Đường kính ngoài ống (mm)', 'od', { type: 'num' })}</div></fieldset>
+    ${bmFields(p, 'bm1', 'Vật liệu cơ bản 1 (QW-403)')}${bmFields(p, 'bm2', 'Vật liệu cơ bản 2')}
+    <fieldset><legend>Chiều dày, vị trí, nhiệt</legend><div class="fg">${F(p, 'Chiều dày mẫu T (mm)', 'T', { type: 'num', req: true })}${F(p, 'Vị trí hàn (QW-405)', 'position', { options: C.POSITIONS })}${F(p, 'Hàn đứng lên (uphill)', 'uphill', { type: 'check' })}
+      ${F(p, 'Preheat tối thiểu (°C) – QW-406.1', 'preheat', { type: 'num', req: true })}${F(p, 'Nhiệt độ giữa lớp max (°C)', 'interpass', { type: 'num' })}${F(p, 'PWHT (QW-407.1)', 'pwht', { options: PWHT_OPTS, req: true })}${F(p, 'Nhiệt độ PWHT (°C)', 'pwhtTemp')}${F(p, 'Thời gian PWHT (h)', 'pwhtTime')}
+      ${F(p, 'Có thử va đập (Impact)', 'impact', { type: 'check' })}${F(p, 'Nhiệt độ thử va đập (°C)', 'impactTemp', { type: 'num' })}</div></fieldset>
+    <fieldset><legend>Quá trình hàn và vật liệu hàn (QW-404, QW-408, QW-409)</legend>${procRows(p, 'pqr')}</fieldset>
+    <fieldset><legend>Kết quả thử và đính kèm</legend><div class="fg">${F(p, 'Tóm tắt kết quả thử (kéo, uốn, va đập, độ cứng, macro, NDT)', 'tests', { type: 'area' })}${F(p, 'Ghi chú', 'note', { type: 'area' })}</div>
+      <p class="mu">Đính kèm (ảnh, PDF, Word, Excel ≤ 3 MB/tệp): <input type="file" id="att" multiple style="width:auto"></p>${attList(p, true)}</fieldset>
+    <div id="frmmsg"></div>
+    <div class="bar"><button type="button" class="btn pri" id="saveC">Lưu</button><button type="button" class="btn" id="saveD">Lưu nháp</button><a class="btn" href="${p.id ? '#/pqr/' + p.id : '#/pqr'}">Huỷ</a></div></form>`;
+  }
+  function attList(d, edit) { return (d.attachments || []).length ? `<ul>${d.attachments.map((a, i) => `<li><a href="${a.data}" download="${esc(a.name)}">${esc(a.name)}</a> <span class="mu">${n2(a.size / 1024, 0)} KB</span>${edit ? ` <button type="button" class="btn sm danger" data-delatt="${i}">Xoá</button>` : ''}</li>`).join('')}</ul>` : '<p class="mu">Chưa có tệp.</p>'; }
+  function bindPqrForm(p) {
+    const root = $('#frm'); let atts = clone(p.attachments || []);
+    const cur = () => { const o = readForm(root, p); o.attachments = atts; return o; };
+    const rer = o => { render(pqrForm(o)); bindPqrForm(o); };
+    bindProc(root, cur, rer);
+    root.querySelectorAll('[data-delatt]').forEach(b => b.onclick = () => { atts.splice(+b.dataset.delatt, 1); rer(cur()); });
+    $('#att').onchange = e => { const fs = [...e.target.files]; let left = fs.length; fs.forEach(f => { if (f.size > 3 * 1024 * 1024) { toast('Tệp quá 3 MB: ' + f.name); if (!--left) rer(cur()); return; } const r = new FileReader(); r.onload = () => { atts.push({ name: f.name, size: f.size, type: f.type, data: r.result }); if (!--left) rer(cur()); }; r.readAsDataURL(f); }); };
+    const doSave = async complete => {
+      const o = cur();
+      if (!o.pqrNo) return $('#frmmsg').innerHTML = '<div class="err">Phải nhập Số PQR.</div>';
+      if (S.pqrs.some(x => x.pqrNo === o.pqrNo && x.id !== o.id && +x.rev === +o.rev)) return $('#frmmsg').innerHTML = '<div class="err">Số PQR và Rev đã tồn tại.</div>';
+      const miss = C.missingEssentials(o);
+      if (complete && miss.length) { $('#frmmsg').innerHTML = `<div class="err"><b>Chưa lưu được ở trạng thái hoàn chỉnh – thiếu biến số cốt yếu:</b><ul>${miss.map(m => '<li>' + esc(m) + '</li>').join('')}</ul>Bổ sung hoặc bấm "Lưu nháp".</div>`; return; }
+      const isNew = !o.id;
+      if (isNew) { o.id = uid('pqr'); o.createdBy = me().name; o.createdById = me().id; o.createdTitle = me().title || ''; o.status = 'draft'; o.rev = o.rev === '' ? 0 : o.rev; S.pqrs.push(o); }
+      else { const i = S.pqrs.findIndex(x => x.id === o.id); S.pqrs[i] = o; }
+      o.complete = miss.length === 0;
+      hist(o, isNew ? 'Tạo' : 'Sửa', complete ? 'Lưu hoàn chỉnh' : 'Lưu nháp' + (miss.length ? ` (thiếu ${miss.length} biến số)` : ''));
+      await save(); toast('Đã lưu'); go('#/pqr/' + o.id);
+    };
+    $('#saveC').onclick = () => doSave(true); $('#saveD').onclick = () => doSave(false);
+  }
+  function pqrView(p) {
+    const rg = C.thicknessRange(p.T, p.impact); const miss = C.missingEssentials(p); const R = rules();
+    const conf = id => (R.find(r => r.id === id) || {}).confirmed ? '' : ' ' + CONF;
+    return `<h1>PQR ${esc(p.pqrNo)} – Rev ${esc(p.rev)} ${stBadge(p.status)} ${p.sample ? SAMPLE : ''}</h1>
+    ${workflowBar(p, 'pqr', miss.length === 0, miss.length ? 'Thiếu biến số cốt yếu: ' + miss.join(', ') : '')}
+    <div class="bar"><button class="btn" id="prt">In / Lưu PDF</button><button class="btn" id="dcx">Xuất Word</button><a class="btn" href="#/pqr">← Danh sách</a></div>
+    ${miss.length ? `<div class="err"><b>Thiếu biến số cốt yếu (QW-200.2) – PQR chỉ ở trạng thái nháp, không dùng để hỗ trợ WPS:</b><ul>${miss.map(m => '<li>' + esc(m) + '</li>').join('')}</ul></div>` : ''}
+    <div class="box"><h2 style="margin-top:0">Dải áp dụng suy ra (đề xuất – kỹ sư kiểm tra)</h2><div class="kv">
+      <div>Chiều dày kim loại cơ bản</div><div>${rg ? `${n2(rg.min)} – ${n2(rg.max)} mm (ASME IX ${rg.clauses.join(', ')})${conf('R-THK')}` : '—'}</div>
+      ${(p.processes || []).map(x => `<div>t đắp tối đa ${esc(x.code)}</div><div>${n2(C.depositMax(x.t, p.T))} mm (QW-451.1, QW-404.30)${conf('R-DEP')}</div>`).join('')}
+      <div>Vật liệu cơ bản</div><div>P-No. ${esc(p.bm1 && p.bm1.pno)} + P-No. ${esc(p.bm2 && p.bm2.pno)}${p.impact ? `, Group ${esc(p.bm1 && p.bm1.gno)}/${esc(p.bm2 && p.bm2.gno)} (QW-403.5)` : ''} (QW-403.11, QW-424.1)${conf('R-PNO')}</div>
+      <div>Preheat</div><div>${(+p.preheat || 0) - 55 > 0 ? `≥ ${n2((+p.preheat || 0) - 55)} °C` : 'PQR không đặt giới hạn dưới có nghĩa (' + n2(p.preheat) + ' − 55 °C ≤ 0); áp dụng preheat tối thiểu của tiêu chuẩn sản phẩm/spec khách hàng'} (giảm tối đa 55 °C so với PQR, QW-406.1)${conf('R-PRE')}</div>
+      <div>PWHT</div><div>${esc(C.pwhtName(p.pwht))} (QW-407.1)${conf('R-PWHT')}</div>
+      ${p.impact ? `<div>Nhiệt lượng (va đập)</div><div>${(p.processes || []).map(x => `${esc(x.code)} ≤ ${n2(x.heatInput)} kJ/mm`).join('; ')} (QW-409.1)${conf('R-HI')}</div><div>Giữa lớp (va đập)</div><div>≤ ${n2((+p.interpass || 0) + 55)} °C (QW-406.3)${conf('R-IP')}</div>` : ''}
+    </div></div>
+    <div class="box"><h2 style="margin-top:0">Dữ liệu PQR</h2><div class="kv">
+      <div>Tiêu chuẩn</div><div>${esc(p.std)}</div><div>Ngày hàn</div><div>${esc(p.date)}</div><div>pWPS</div><div>${esc(p.wpsRef)}</div><div>Liên kết / dạng</div><div>${esc(p.jointType)} – ${esc(p.form)} ${p.od ? 'OD ' + esc(p.od) + ' mm' : ''}</div>
+      <div>Vật liệu 1</div><div>${esc(p.bm1 && p.bm1.spec)} – P${esc(p.bm1 && p.bm1.pno)} G${esc(p.bm1 && p.bm1.gno)}</div><div>Vật liệu 2</div><div>${esc(p.bm2 && p.bm2.spec)} – P${esc(p.bm2 && p.bm2.pno)} G${esc(p.bm2 && p.bm2.gno)}</div>
+      <div>T mẫu</div><div>${n2(p.T)} mm</div><div>Vị trí</div><div>${esc(p.position)} ${p.uphill ? '(đứng lên)' : ''}</div><div>Preheat / giữa lớp</div><div>${n2(p.preheat)} / ${n2(p.interpass)} °C</div>
+      <div>PWHT</div><div>${esc(C.pwhtName(p.pwht))} ${esc(p.pwhtTemp)} ${p.pwhtTime ? esc(p.pwhtTime) + ' h' : ''}</div><div>Va đập</div><div>${p.impact ? 'Có, ' + n2(p.impactTemp) + ' °C' : 'Không'}</div>
+      <div>Kết quả thử</div><div>${esc(p.tests)}</div><div>Ghi chú</div><div>${esc(p.note)}</div>
+      <div>Người lập / duyệt</div><div>${esc(p.createdBy || '')} / ${esc(p.issuedBy || '')} ${p.issuedAt ? fmtDate(p.issuedAt) : ''}</div></div>
+      ${procTable(p.processes)}
+      <h3>Đính kèm</h3>${attList(p, false)}</div>${historyBox(p)}`;
+  }
+  function procTable(ps) {
+    return `<div class="scroll"><table><tr><th>Quá trình</th><th>t (mm)</th><th>F-No.</th><th>A-No.</th><th>SFA</th><th>AWS</th><th>Ø (mm)</th><th>Khí</th><th>Dòng/cực</th><th>I (A)</th><th>U (V)</th><th>v (mm/ph)</th><th>Q (kJ/mm)</th></tr>${(ps || []).map(x =>
+      `<tr><td>${esc(x.code)}</td><td>${esc(x.t)}</td><td>${esc(x.fno)}</td><td>${esc(x.ano)}</td><td>${esc(x.sfa)}</td><td>${esc(x.aws)}</td><td>${esc(x.dia)}</td><td>${esc(x.gas)} ${x.gasFlow ? esc(x.gasFlow) + ' L/ph' : ''}</td><td>${esc(x.current)} ${esc(x.polarity)}</td><td>${esc(x.amps)}</td><td>${esc(x.volts)}</td><td>${esc(x.speed)}</td><td>${esc(x.heatInput)}</td></tr>`).join('')}</table></div>`;
+  }
+  function pqrImport() {
+    return `<h1>Nhập nhiều PQR từ Excel/CSV</h1><div class="box"><ol><li>Tải tệp mẫu, mở bằng Excel, điền mỗi PQR một dòng (tối đa 2 quá trình/PQR).</li><li>Lưu dạng CSV (UTF-8) rồi chọn tệp ở dưới.</li><li>Dòng lỗi sẽ bị bỏ qua và báo số dòng; PQR thiếu biến số cốt yếu được nhập ở trạng thái nháp.</li></ol>
+    <div class="bar"><button class="btn" id="tpl">Tải tệp mẫu CSV</button> <input type="file" id="csv" accept=".csv,text/csv" style="width:auto"></div><div id="impres"></div></div>`;
+  }
+  function bindPqrImport() {
+    $('#tpl').onclick = () => download('mau-nhap-PQR.csv', IO.pqrTemplate(), 'text/csv');
+    $('#csv').onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = async () => {
+      const res = IO.importPQRs(r.result, S.pqrs.map(p => p.pqrNo));
+      res.items.forEach(it => { delete it._line; it.id = uid('pqr'); it.status = 'draft'; it.createdBy = me().name; it.createdById = me().id; it.createdTitle = me().title || ''; it.complete = C.missingEssentials(it).length === 0; hist(it, 'Nhập từ CSV', f.name); S.pqrs.push(it); });
+      await save();
+      $('#impres').innerHTML = `<div class="okbox">Đã nhập ${res.items.length} PQR (trạng thái nháp, cần gửi duyệt).</div>` + (res.errors.length ? `<div class="err"><b>${res.errors.length} dòng lỗi, không nhập:</b><ul>${res.errors.map(x => `<li>Dòng ${x.line}: ${esc(x.msg)}</li>`).join('')}</ul></div>` : '') + '<a class="btn" href="#/pqr">Xem kho PQR</a>';
+    }; r.readAsText(f, 'utf-8'); };
+  }
+
+  // ---------- Yêu cầu dự án ----------
+  function reqList() {
+    return `<h1>Yêu cầu dự án</h1><div class="bar"><a class="btn pri" href="#/req/new">+ Nhập yêu cầu</a></div><div class="box scroll"><table><tr><th>Dự án</th><th>Khách hàng</th><th>Tiêu chuẩn</th><th>Vật liệu</th><th>T (mm)</th><th>Quá trình</th><th>PQR đáp ứng${rules().some(r => !r.confirmed) ? '<br>' + CONF : ''}</th></tr>
+    ${S.reqs.map(r => { const m = C.matchAll(r, usablePqrs(), rules()).filter(x => x.res.summary === 'pass').length; return `<tr class="click" data-href="#/req/${r.id}"><td><b>${esc(r.name)}</b> ${r.sample ? SAMPLE : ''}</td><td>${esc(r.customer)}</td><td>${esc(r.std)}</td><td>${esc(r.bm1 && r.bm1.spec)} P${esc(r.bm1 && r.bm1.pno)}</td><td>${n2(r.T)}</td><td>${(r.processes || []).map(x => esc(x.code)).join(' + ')}</td><td>${m ? `<span class="b pass">${m}</span>` : '<span class="b fail">0</span>'}</td></tr>`; }).join('') || '<tr><td colspan="7" class="mu">Chưa có yêu cầu.</td></tr>'}</table></div>`;
+  }
+  const usablePqrs = () => S.pqrs.filter(p => p.status !== 'superseded' && p.status !== 'draft' || (p.status === 'draft' && C.missingEssentials(p).length === 0));
+  function reqForm(r) {
+    return `<h1>${r.id ? 'Sửa yêu cầu' : 'Nhập yêu cầu dự án'}</h1><form id="frm" class="box">
+    <fieldset><legend>Dự án</legend><div class="fg">${F(r, 'Tên dự án / hạng mục', 'name', { req: true })}${F(r, 'Khách hàng', 'customer')}${F(r, 'Tiêu chuẩn', 'std', { options: ['ASME IX', 'AWS D1.1', 'ISO 15614-1'], blank: false })}${F(r, 'Spec khách hàng', 'spec')}${F(r, 'Điều kiện làm việc', 'service', { ph: 'Nhiệt độ, áp suất, môi chất…' })}</div></fieldset>
+    ${bmFields(r, 'bm1', 'Vật liệu cơ bản 1')}${bmFields(r, 'bm2', 'Vật liệu cơ bản 2')}
+    <fieldset><legend>Liên kết và nhiệt</legend><div class="fg">${F(r, 'Chiều dày T (mm)', 'T', { type: 'num', req: true })}${F(r, 'Dạng', 'form', { options: ['Tấm', 'Ống'] })}${F(r, 'Đường kính ngoài (mm)', 'od', { type: 'num' })}${F(r, 'Kiểu liên kết', 'jointType')}${F(r, 'Vị trí hàn', 'position', { ph: '1G, 2G, 3G' })}${F(r, 'Có hàn đứng lên', 'uphill', { type: 'check' })}
+      ${F(r, 'Preheat tối thiểu (°C)', 'preheat', { type: 'num', req: true })}${F(r, 'Nhiệt độ giữa lớp max (°C)', 'interpass', { type: 'num' })}${F(r, 'PWHT', 'pwht', { options: PWHT_OPTS, req: true })}${F(r, 'Yêu cầu va đập', 'impact', { type: 'check' })}${F(r, 'Nhiệt độ va đập (°C)', 'impactTemp', { type: 'num' })}</div></fieldset>
+    <fieldset><legend>Quá trình hàn dự kiến</legend>${procRows(r, 'req')}</fieldset>
+    ${F(r, 'Ghi chú', 'note', { type: 'area' })}<div id="frmmsg"></div>
+    <div class="bar"><button type="button" class="btn pri" id="saveC">Lưu và tìm PQR</button><a class="btn" href="${r.id ? '#/req/' + r.id : '#/req'}">Huỷ</a></div></form>`;
+  }
+  function bindReqForm(r) {
+    const root = $('#frm'); const cur = () => readForm(root, r); const rer = o => { render(reqForm(o)); bindReqForm(o); };
+    bindProc(root, cur, rer);
+    $('#saveC').onclick = async () => { const o = cur(); if (!o.name) return $('#frmmsg').innerHTML = '<div class="err">Phải nhập tên dự án.</div>';
+      const isNew = !o.id; if (isNew) { o.id = uid('req'); o.createdBy = me().name; o.createdById = me().id; o.createdTitle = me().title || ''; S.reqs.push(o); } else S.reqs[S.reqs.findIndex(x => x.id === o.id)] = o;
+      hist(o, isNew ? 'Tạo' : 'Sửa'); await save(); go('#/req/' + o.id); };
+  }
+  function reqView(r) {
+    const R = rules(); const all = C.matchAll(r, usablePqrs(), R); const ok = all.filter(x => x.res.summary === 'pass'); const rm = C.missingRequirement(r);
+    let combo = '';
+    if ((r.processes || []).length > 1) {
+      combo = `<h2>Kết hợp theo từng quá trình (QW-200.4)</h2><div class="box scroll"><table><tr><th>Quá trình</th><th>PQR đáp ứng riêng quá trình này</th></tr>${r.processes.map(rp => {
+        const sub = { ...r, processes: [rp] }; const okp = all.filter(x => C.checkPQR(sub, x.pqr, R).summary === 'pass');
+        return `<tr><td>${esc(rp.code)} (t = ${esc(rp.t || '?')} mm)</td><td>${okp.map(x => esc(x.pqr.pqrNo)).join(', ') || '<span class="b fail">Chưa có</span>'}</td></tr>`; }).join('')}</table></div>`;
+    }
+    const proposal = ok.length ? '' : `<div class="box"><h2 style="margin-top:0">Đề xuất PQR mới cần thực hiện</h2><p>Không PQR nào trong kho đáp ứng đủ. PQR mới cần chứng nhận tối thiểu các biến số sau (giá trị lấy từ yêu cầu dự án; thông số điện do kỹ sư lập pWPS):</p>
+      <div class="kv"><div>Vật liệu</div><div>P-No. ${esc(r.bm1 && r.bm1.pno)} + P-No. ${esc(r.bm2 && r.bm2.pno)}${r.impact ? ' (Group ' + esc(r.bm1 && r.bm1.gno) + '/' + esc(r.bm2 && r.bm2.gno) + ')' : ''}</div>
+      <div>Chiều dày mẫu</div><div>Chọn T mẫu sao cho dải QW-451.1${r.impact ? ' và QW-403.6' : ''} bao được ${n2(r.T)} mm – cần kỹ sư xác nhận</div>
+      <div>Quá trình / vật liệu hàn</div><div>${(r.processes || []).map(x => `${esc(x.code)} F${esc(x.fno)} A${esc(x.ano)} ${esc(x.gas)}`).join('; ')}</div>
+      <div>Nhiệt</div><div>Preheat PQR ≤ ${n2((+r.preheat || 0) + 55)} °C (để WPS dùng được ${n2(r.preheat)} °C, QW-406.1); PWHT (QW-407.1): ${esc(C.pwhtName(r.pwht))}${r.impact ? `; thử va đập ở ${n2(r.impactTemp)} °C` : ''}</div>
+      <div>Lý do PQR gần nhất không đạt</div><div>${all[0] ? esc(all[0].pqr.pqrNo) + ': ' + all[0].res.rows.filter(x => x.status !== 'pass').map(x => esc(x.item + ' – ' + (x.note || C.pwhtName(''))) + ' (' + esc(x.clause) + ')').join('; ') : 'Kho PQR trống'}</div></div>${CONF}</div>`;
+    return `<h1>${esc(r.name)} ${r.sample ? SAMPLE : ''}</h1><div class="bar"><button class="btn" id="edit">Sửa yêu cầu</button><a class="btn" href="#/bom/new?req=${r.id}">Dự toán vật tư</a><a class="btn" href="#/req">← Danh sách</a></div>
+    <div class="box"><div class="kv"><div>Khách hàng / tiêu chuẩn</div><div>${esc(r.customer)} – ${esc(r.std)} ${esc(r.spec)}</div><div>Vật liệu</div><div>${esc(r.bm1 && r.bm1.spec)} P${esc(r.bm1 && r.bm1.pno)} + ${esc(r.bm2 && r.bm2.spec)} P${esc(r.bm2 && r.bm2.pno)}</div>
+    <div>T / dạng</div><div>${n2(r.T)} mm – ${esc(r.form)} ${r.od ? 'OD ' + esc(r.od) : ''} – ${esc(r.jointType)}</div><div>Quá trình</div><div>${(r.processes || []).map(x => `${esc(x.code)} F${esc(x.fno)}/A${esc(x.ano)} ${x.t ? 't=' + esc(x.t) : ''}`).join(' + ')}</div>
+    <div>Nhiệt</div><div>Preheat ${n2(r.preheat)} °C, giữa lớp ${n2(r.interpass)} °C, ${esc(C.pwhtName(r.pwht))}</div><div>Va đập</div><div>${r.impact ? 'Có, ' + n2(r.impactTemp) + ' °C' : 'Không'}</div></div>
+    ${rm.length ? `<div class="err">Yêu cầu còn thiếu: ${rm.map(esc).join(', ')}</div>` : ''}</div>
+    <h2>So khớp với kho PQR (${ok.length} PQR đáp ứng đủ / ${all.length} xét)</h2>
+    <p class="mu">Chỉ xét PQR đủ biến số cốt yếu (ban hành, chờ duyệt hoặc nháp hoàn chỉnh). Đánh dấu PQR dùng để lập preWPS.</p>
+    <div class="box scroll"><table><tr><th></th><th>PQR</th><th>Trạng thái</th><th>Kết quả</th><th>Lý do không đạt / thiếu</th><th></th></tr>${all.map((x, i) => `<tr><td><input type="checkbox" data-sel="${x.pqr.id}" ${x.res.summary === 'pass' && i === 0 ? 'checked' : ''}></td><td><a href="#/pqr/${x.pqr.id}">${esc(x.pqr.pqrNo)}</a> ${x.pqr.sample ? SAMPLE : ''}<br><span class="mu">${(x.pqr.processes || []).map(p => p.code).join('+')}, T ${n2(x.pqr.T)}</span></td><td>${stBadge(x.pqr.status)}</td><td>${resBadge(x.res.summary)}${x.res.needsConfirm ? '<br>' + CONF : ''}</td>
+      <td>${x.res.rows.filter(y => y.status !== 'pass').map(y => `${esc(y.item)}: ${esc(y.note || y.status)} <span class="mu">(${esc(y.clause)})</span>`).join('<br>') || '—'}</td><td><button class="btn sm" data-det="${i}">Chi tiết</button></td></tr><tr id="det${i}" style="display:none"><td colspan="6">${checkTable(x.res)}</td></tr>`).join('') || '<tr><td colspan="6" class="mu">Kho PQR trống.</td></tr>'}</table></div>
+    ${combo}${proposal}
+    <div class="bar"><button class="btn pri" id="mkpwps">Lập preWPS từ PQR đã chọn</button></div>`;
+  }
+  function bindReqView(r) {
+    $('#edit').onclick = () => { render(reqForm(clone(r))); bindReqForm(clone(r)); };
+    document.querySelectorAll('[data-det]').forEach(b => b.onclick = () => { const e = $('#det' + b.dataset.det); e.style.display = e.style.display === 'none' ? '' : 'none'; });
+    $('#mkpwps').onclick = async () => {
+      const ids = [...document.querySelectorAll('[data-sel]:checked')].map(e => e.dataset.sel);
+      const w = makeWps(r, ids, 'preWPS'); S.wpss.push(w); await save(); toast('Đã lập ' + w.wpsNo); go('#/wps/' + w.id);
+    };
+  }
+  function makeWps(r, pqrIds, kind) {
+    const pq = pqrIds.map(id => S.pqrs.find(p => p.id === id)).filter(Boolean);
+    const w = { id: uid('wps'), kind, wpsNo: nextNo(kind === 'WPS' ? 'WPS' : 'pWPS'), rev: 0, status: 'draft', reqId: r.id, pqrIds, createdBy: me().name, createdById: me().id, createdTitle: me().title || '', date: new Date().toISOString().slice(0, 10),
+      std: r.std || 'ASME IX', bm1: clone(r.bm1 || {}), bm2: clone(r.bm2 || {}), T: r.T, form: r.form, od: r.od, jointType: r.jointType, position: r.position, uphill: r.uphill,
+      preheat: r.preheat, interpass: r.interpass, pwht: r.pwht, impact: r.impact, impactTemp: r.impactTemp,
+      processes: (r.processes || []).map(rp => { const src = pq.find(p => (p.processes || []).some(x => x.code === rp.code)); const sp = src ? src.processes.find(x => x.code === rp.code) : {};
+        return { code: rp.code, t: rp.t, fno: rp.fno || sp.fno, ano: rp.ano || sp.ano, gas: rp.gas || sp.gas || '', sfa: sp.sfa || '', aws: sp.aws || '', dia: sp.dia || '', gasFlow: sp.gasFlow || '', current: sp.current || '', polarity: sp.polarity || '', amps: sp.amps || '', volts: sp.volts || '', speed: sp.speed || '', heatInput: rp.heatInput || (r.impact ? sp.heatInput : '') || '', src: src ? src.pqrNo : '' }; }),
+      tech: { bead: '', cleaning: 'Mài/chải sạch xỉ giữa các lớp', backGouging: '', note: '' } };
+    hist(w, 'Tạo', 'Từ yêu cầu "' + r.name + '"' + (pq.length ? ', PQR: ' + pq.map(p => p.pqrNo).join(', ') : ''));
+    return w;
+  }
+
+  // ---------- WPS ----------
+  function wpsList() {
+    return `<h1>preWPS / WPS</h1><p class="mu">preWPS lập từ trang Yêu cầu dự án. WPS lập từ preWPS hoặc trực tiếp từ PQR.</p><div class="bar"><a class="btn pri" href="#/wps/new">+ WPS từ PQR</a></div>
+    <div class="box scroll"><table><tr><th>Số</th><th>Loại</th><th>Rev</th><th>Dự án</th><th>PQR hỗ trợ</th><th>Kiểm tra dải</th><th>Trạng thái</th></tr>${S.wpss.map(w => { const c = C.checkWPS(w, S.pqrs, rules()); const rq = S.reqs.find(x => x.id === w.reqId);
+      return `<tr class="click" data-href="#/wps/${w.id}"><td><b>${esc(w.wpsNo)}</b></td><td>${esc(w.kind)}</td><td>${esc(w.rev)}</td><td>${esc(rq ? rq.name : '')}</td><td>${(w.pqrIds || []).map(id => esc((S.pqrs.find(p => p.id === id) || {}).pqrNo)).join(', ')}</td><td>${resBadge(c.summary)}</td><td>${stBadge(w.status)}</td></tr>`; }).join('') || '<tr><td colspan="7" class="mu">Chưa có.</td></tr>'}</table></div>`;
+  }
+  function wpsNew() {
+    return `<h1>Lập WPS trực tiếp từ PQR</h1><div class="box"><p>Chọn PQR (đã ban hành hoặc hoàn chỉnh). Thông số được chép từ PQR; kỹ sư sửa trong dải cho phép.</p>
+    <label class="f"><span>PQR</span><select id="pq">${S.pqrs.filter(p => C.missingEssentials(p).length === 0 && p.status !== 'superseded').map(p => `<option value="${p.id}">${esc(p.pqrNo)} Rev ${esc(p.rev)} – ${(p.processes || []).map(x => x.code).join('+')} T${n2(p.T)} – ${STATUS[p.status]}</option>`).join('')}</select></label>
+    <div class="bar"><button class="btn pri" id="mk">Lập WPS</button></div></div>`;
+  }
+  function bindWpsNew() {
+    $('#mk').onclick = async () => { const p = S.pqrs.find(x => x.id === $('#pq').value); if (!p) return;
+      const r = { id: '', name: 'PQR ' + p.pqrNo, ...clone(p), processes: p.processes.map(x => ({ code: x.code, t: '', fno: x.fno, ano: x.ano, gas: x.gas })) };
+      const w = makeWps(r, [p.id], 'WPS'); w.reqId = ''; S.wpss.push(w); await save(); go('#/wps/' + w.id); };
+  }
+  function wpsForm(w) {
+    const opts = S.pqrs.filter(p => p.status !== 'superseded').map(p => [p.id, `${p.pqrNo} Rev ${p.rev} (${(p.processes || []).map(x => x.code).join('+')}, T ${p.T})`]);
+    return `<h1>Sửa ${esc(w.kind)} ${esc(w.wpsNo)}</h1><form id="frm" class="box">
+    <fieldset><legend>Chung</legend><div class="fg">${F(w, 'Số WPS', 'wpsNo', { req: true })}${F(w, 'Ngày', 'date', { type: 'date' })}${F(w, 'Tiêu chuẩn', 'std', { options: ['ASME IX'], blank: false })}${F(w, 'Kiểu liên kết', 'jointType')}${F(w, 'Dạng', 'form', { options: ['Tấm', 'Ống'] })}${F(w, 'Đường kính ngoài (mm)', 'od', { type: 'num' })}</div>
+      <p class="f"><span class="mu">PQR hỗ trợ (giữ Ctrl để chọn nhiều)</span><select multiple id="pqrIds" size="${Math.min(6, opts.length || 1)}">${opts.map(([v, t]) => `<option value="${v}" ${(w.pqrIds || []).includes(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></p></fieldset>
+    ${bmFields(w, 'bm1', 'Vật liệu cơ bản 1')}${bmFields(w, 'bm2', 'Vật liệu cơ bản 2')}
+    <fieldset><legend>Chiều dày, vị trí, nhiệt</legend><div class="fg">${F(w, 'Chiều dày áp dụng T (mm)', 'T', { type: 'num', req: true })}${F(w, 'Vị trí hàn', 'position')}${F(w, 'Hàn đứng lên', 'uphill', { type: 'check' })}${F(w, 'Preheat tối thiểu (°C)', 'preheat', { type: 'num', req: true })}${F(w, 'Giữa lớp max (°C)', 'interpass', { type: 'num' })}${F(w, 'PWHT', 'pwht', { options: PWHT_OPTS, req: true })}${F(w, 'Yêu cầu va đập', 'impact', { type: 'check' })}${F(w, 'Nhiệt độ va đập (°C)', 'impactTemp', { type: 'num' })}</div></fieldset>
+    <fieldset><legend>Quá trình, vật liệu hàn, đặc tính điện</legend>${procRows(w, 'wps')}</fieldset>
+    <fieldset><legend>Kỹ thuật (QW-410)</legend><div class="fg">${F(w, 'Đường hàn thẳng/lắc (Bead)', 'tech.bead')}${F(w, 'Làm sạch giữa lớp', 'tech.cleaning')}${F(w, 'Dũi chân (Back gouging)', 'tech.backGouging')}${F(w, 'Ghi chú kỹ thuật', 'tech.note', { type: 'area' })}</div></fieldset>
+    <div id="frmmsg"></div><div class="bar"><button type="button" class="btn pri" id="saveC">Lưu và kiểm tra dải</button><a class="btn" href="#/wps/${w.id}">Huỷ</a></div></form>`;
+  }
+  function bindWpsForm(w) {
+    const root = $('#frm'); const cur = () => { const o = readForm(root, w); o.pqrIds = [...$('#pqrIds').selectedOptions].map(x => x.value); return o; };
+    const rer = o => { render(wpsForm(o)); bindWpsForm(o); }; bindProc(root, cur, rer);
+    $('#saveC').onclick = async () => { const o = cur(); const i = S.wpss.findIndex(x => x.id === o.id); S.wpss[i] = o; const c = C.checkWPS(o, S.pqrs, rules());
+      hist(o, 'Sửa', c.summary === 'pass' ? 'Trong dải PQR' : `Kiểm tra: ${c.rows.filter(r => r.status !== 'pass').length} mục chưa đạt`); await save(); go('#/wps/' + o.id); };
+  }
+  function wpsView(w) {
+    const c = C.checkWPS(w, S.pqrs, rules()); const rq = S.reqs.find(x => x.id === w.reqId);
+    const why = c.summary === 'pass' ? '' : c.rows.filter(r => r.status !== 'pass').map(r => r.item + ' – ' + (r.note || STATUS[r.status] || r.status)).join('; ');
+    return `<h1>${esc(w.kind)} ${esc(w.wpsNo)} – Rev ${esc(w.rev)} ${stBadge(w.status)}</h1>
+    ${workflowBar(w, 'wps', c.summary === 'pass', why)}
+    <div class="bar"><button class="btn" id="prt">In / Lưu PDF</button><button class="btn" id="dcx">Xuất Word</button>${w.kind === 'preWPS' ? '<button class="btn" id="towps">Chuyển thành WPS</button>' : ''}<a class="btn" href="#/wps">← Danh sách</a></div>
+    <div class="box"><h2 style="margin-top:0">Kiểm tra dải áp dụng so với PQR hỗ trợ ${resBadge(c.summary)} ${c.needsConfirm ? CONF : ''}</h2>${c.summary === 'fail' ? '<div class="err">Có giá trị ngoài dải PQR – không gửi duyệt được. Sửa WPS hoặc chọn/lập PQR khác.</div>' : ''}${checkTable(c)}</div>
+    <div class="box"><h2 style="margin-top:0">Nội dung</h2><div class="kv"><div>Dự án</div><div>${rq ? `<a href="#/req/${rq.id}">${esc(rq.name)}</a>` : '—'}</div><div>PQR hỗ trợ</div><div>${(w.pqrIds || []).map(id => { const p = S.pqrs.find(x => x.id === id); return p ? `<a href="#/pqr/${p.id}">${esc(p.pqrNo)} Rev ${esc(p.rev)}</a> ${stBadge(p.status)}` : ''; }).join(', ') || '—'}</div>
+    <div>Vật liệu</div><div>${esc(w.bm1 && w.bm1.spec)} P${esc(w.bm1 && w.bm1.pno)} + ${esc(w.bm2 && w.bm2.spec)} P${esc(w.bm2 && w.bm2.pno)}</div><div>T áp dụng</div><div>${n2(w.T)} mm</div><div>Vị trí</div><div>${esc(w.position)}</div>
+    <div>Nhiệt</div><div>Preheat ≥ ${n2(w.preheat)} °C; giữa lớp ≤ ${n2(w.interpass)} °C; ${esc(C.pwhtName(w.pwht))}</div><div>Kỹ thuật</div><div>${esc([w.tech && w.tech.bead, w.tech && w.tech.cleaning, w.tech && w.tech.backGouging, w.tech && w.tech.note].filter(Boolean).join('; '))}</div>
+    <div>Người lập / duyệt</div><div>${esc(w.createdBy)} / ${esc(w.issuedBy || '')} ${w.issuedAt ? fmtDate(w.issuedAt) : ''}</div></div>${procTable(w.processes)}
+    <p class="mu">Thông số điện chép từ PQR (cột nguồn: ${(w.processes || []).map(p => esc(p.code + ' ← ' + (p.src || '—'))).join('; ')}). Kỹ sư đặt dải WPS phù hợp.</p></div>${historyBox(w)}`;
+  }
+
+  // ---------- In / Word ----------
+  function docSections(d, kind) {
+    const isW = kind === 'wps'; const pq = isW ? (d.pqrIds || []).map(id => S.pqrs.find(p => p.id === id)).filter(Boolean) : [];
+    const c = isW ? C.checkWPS(d, S.pqrs, rules()) : null;
+    const status = d.status === 'issued' ? 'BAN HÀNH' : 'BẢN NHÁP – CHƯA BAN HÀNH';
+    const title = isW ? (d.kind === 'preWPS' ? 'ĐẶC TẢ QUY TRÌNH HÀN SƠ BỘ (preWPS)' : 'ĐẶC TẢ QUY TRÌNH HÀN (WPS)') : 'BIÊN BẢN CHẤP NHẬN QUY TRÌNH HÀN (PQR)';
+    const form = isW ? 'Theo bố cục ASME IX QW-482 (mẫu tạm, chờ mẫu PHATECO)' : 'Theo bố cục ASME IX QW-483 (mẫu tạm, chờ mẫu PHATECO)';
+    const S2 = [];
+    S2.push({ head: true, rows: [[S.settings.company, title], [`Số: ${isW ? d.wpsNo : d.pqrNo}   Rev: ${d.rev}`, `Ngày: ${d.date || ''}   Trạng thái: ${status}`], [isW ? 'PQR hỗ trợ: ' + (pq.map(p => p.pqrNo + ' Rev ' + p.rev).join(', ') || '—') : 'pWPS: ' + (d.wpsRef || ''), form]] });
+    S2.push({ h: 'Liên kết (QW-402)', rows: [['Kiểu liên kết', d.jointType || ''], ['Dạng', `${d.form || ''} ${d.od ? 'OD ' + d.od + ' mm' : ''}`]] });
+    const rg = !isW ? C.thicknessRange(d.T, d.impact) : null;
+    S2.push({ h: 'Vật liệu cơ bản (QW-403)', rows: [['Vật liệu 1', `${(d.bm1 || {}).spec || ''}  P-No. ${(d.bm1 || {}).pno || ''}  Group ${(d.bm1 || {}).gno || ''}`], ['Vật liệu 2', `${(d.bm2 || {}).spec || ''}  P-No. ${(d.bm2 || {}).pno || ''}  Group ${(d.bm2 || {}).gno || ''}`],
+      [isW ? 'Chiều dày áp dụng T' : 'Chiều dày mẫu T', `${d.T} mm` + (rg ? `  → dải chứng nhận ${rg.min}–${rg.max} mm (${rg.clauses.join(', ')})` : '')],
+      ...(isW ? [['Dải chiều dày được chứng nhận', pq.map(p => { const r2 = C.thicknessRange(p.T, d.impact); return r2 ? `${p.pqrNo}: ${r2.min}–${r2.max} mm (ASME IX ${r2.clauses.join(', ')})` : ''; }).join('; ') + (rules().find(r => r.id === 'R-THK').confirmed ? '' : ' – cần kỹ sư xác nhận')]] : [])] });
+    S2.push({ h: 'Vị trí (QW-405) – Nhiệt (QW-406, QW-407)', rows: [['Vị trí hàn', `${d.position || ''}${d.uphill ? ' – đứng lên' : ''}`], ['Preheat tối thiểu', `${d.preheat} °C`], ['Nhiệt độ giữa lớp tối đa', d.interpass !== '' && d.interpass !== undefined ? d.interpass + ' °C' : ''], ['PWHT', `${C.pwhtName(d.pwht)} ${d.pwhtTemp || ''} ${d.pwhtTime ? d.pwhtTime + ' h' : ''}`], ['Va đập', d.impact ? 'Có, ' + d.impactTemp + ' °C' : 'Không']] });
+    S2.push({ h: 'Quá trình, vật liệu hàn (QW-404), khí (QW-408), đặc tính điện (QW-409)', table: [['Quá trình', 't max (mm)', 'F-No.', 'A-No.', 'SFA / AWS', 'Ø (mm)', 'Khí / L/ph', 'Dòng / cực', 'I (A)', 'U (V)', 'v (mm/ph)', 'Q (kJ/mm)'],
+      ...(d.processes || []).map(x => [x.code, isW ? (x.t || d.T) : x.t, x.fno, x.ano, `${x.sfa || ''} ${x.aws || ''}`, x.dia, `${x.gas || ''} ${x.gasFlow || ''}`, `${x.current || ''} ${x.polarity || ''}`, x.amps, x.volts, x.speed, x.heatInput])].map(r => r.map(v => v === undefined || v === null ? '' : String(v))) });
+    if (isW) S2.push({ h: 'Kỹ thuật (QW-410)', rows: [['Đường hàn', (d.tech || {}).bead || ''], ['Làm sạch', (d.tech || {}).cleaning || ''], ['Dũi chân', (d.tech || {}).backGouging || ''], ['Ghi chú', (d.tech || {}).note || '']] });
+    else S2.push({ h: 'Kết quả thử (QW-150 … QW-190)', rows: [['Tóm tắt', d.tests || ''], ['Tệp đính kèm', (d.attachments || []).map(a => a.name).join(', ')]] });
+    if (isW) S2.push({ h: 'Kiểm tra dải áp dụng so với PQR (do ứng dụng đề xuất)', table: [['Biến số', 'WPS', 'PQR', 'Kết quả', 'Điều khoản'], ...c.rows.map(r => [r.item, String(r.req), String(r.pqr), { pass: 'Đạt', fail: 'KHÔNG ĐẠT', missing: 'Thiếu' }[r.status] + (r.confirm ? ' – cần KS xác nhận' : ''), 'ASME IX ' + r.clause])] });
+    S2.push({ h: 'Phê duyệt', table: [['', 'Người lập', 'Người duyệt'], ['Họ tên', d.createdBy || '', d.issuedBy || ''], ['Chức danh', d.createdTitle || '', d.issuedTitle || ''], ['Ngày', d.history && d.history[0] ? new Date(d.history[0].at).toLocaleDateString('vi-VN') : (d.date || ''), d.issuedAt ? new Date(d.issuedAt).toLocaleDateString('vi-VN') : ''], ['Chữ ký', '', '']] });
+    const notes = [];
+    if (d.status !== 'issued') notes.push('Tài liệu chưa được người có thẩm quyền duyệt – không dùng cho sản xuất.');
+    if (rules().some(r => !r.confirmed)) notes.push('Một số quy tắc kiểm tra dải chưa được kỹ sư đối chiếu với bản tiêu chuẩn – cần kỹ sư xác nhận.');
+    if (d.sample) notes.push('DỮ LIỆU MẪU – không phải tài liệu thật.');
+    return { sections: S2, notes, name: (isW ? d.wpsNo : d.pqrNo) + '_Rev' + d.rev };
+  }
+  function printDoc(d, kind) {
+    const { sections, notes } = docSections(d, kind);
+    let h = '';
+    sections.forEach(s => {
+      if (s.head) { h += `<table><tr><td style="width:45%">${S.settings.logo ? `<img src="${S.settings.logo}" style="max-height:40px"><br>` : ''}<b>${esc(s.rows[0][0])}</b></td><td><h1>${esc(s.rows[0][1])}</h1></td></tr>${s.rows.slice(1).map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>`; return; }
+      h += `<h2>${esc(s.h)}</h2>`;
+      if (s.rows) h += `<table>${s.rows.map(r => `<tr><th style="width:30%;text-align:left">${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</table>`;
+      if (s.table) h += `<table><tr>${s.table[0].map(c => `<th>${esc(c)}</th>`).join('')}</tr>${s.table.slice(1).map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+    });
+    if (notes.length) h += `<p style="color:#a00;font-size:9pt">${notes.map(esc).join('<br>')}</p>`;
+    if (EMBED) return uiAlert(EMBED_MSG); $('#print').innerHTML = h; window.print();
+  }
+  function wordDoc(d, kind) {
+    const { sections, notes, name } = docSections(d, kind); const blocks = [];
+    sections.forEach(s => {
+      if (s.head) { blocks.push({ table: s.rows.map((r, i) => i === 0 ? [{ t: r[0], bold: true }, { t: r[1], bold: true }] : r), widths: [1, 1.3] }); return; }
+      blocks.push({ h: s.h, size: 20 });
+      if (s.rows) blocks.push({ table: s.rows.map(r => [{ t: r[0], head: true }, r[1]]), widths: [1, 2.3] });
+      if (s.table) blocks.push({ table: s.table, header: true });
+    });
+    notes.forEach(n => blocks.push({ p: n, color: 'AA0000', size: 16 }));
+    download(name + '.docx', KSDocx.build(blocks), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  }
+  function download(name, data, type) { if (EMBED) return uiAlert(EMBED_MSG); const blob = data instanceof Blob ? data : new Blob([data], { type }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+
+  // ---------- Vật tư ----------
+  function bomList() {
+    return `<h1>Dự toán vật tư hàn</h1><div class="bar"><a class="btn pri" href="#/bom/new">+ Dự toán mới</a></div><div class="box scroll"><table><tr><th>Tên</th><th>Số mối</th><th>Tổng vật liệu hàn cần mua (kg)${factors().confirmed ? '' : '<br>' + CONF}</th></tr>${S.boms.map(b => { const r = C.calcBOM(b.joints || [], { contingency: b.contingency === '' ? null : b.contingency / 100 }, factors());
+      return `<tr class="click" data-href="#/bom/${b.id}"><td><b>${esc(b.name)}</b> ${b.sample ? SAMPLE : ''}</td><td>${(b.joints || []).length}</td><td>${n2(r.totals.reduce((a, t) => a + t.toBuy, 0))}</td></tr>`; }).join('') || '<tr><td colspan="3" class="mu">Chưa có.</td></tr>'}</table></div>`;
+  }
+  const JF = [['id', 'Mã', 60], ['desc', 'Mô tả', 130], ['type', 'Kiểu', 0], ['t', 't', 50], ['b', 'b', 45], ['c', 'c', 45], ['alpha', 'α/β°', 50], ['z', 'z', 45], ['reinf', 'Nhô mm²', 60], ['length', 'Dài m', 55], ['od', 'OD ống', 60], ['qty', 'SL', 45], ['material', 'Vật liệu', 0], ['process', 'Quá trình', 0], ['consumable', 'Vật liệu hàn', 120], ['pack', 'Quy cách kg', 55], ['depRate', 'Tốc độ đắp kg/h', 60], ['gasFlow', 'Khí L/ph', 55]];
+  function bomPage(b) {
+    const f = factors();
+    const cell = (j, i, k, w) => {
+      if (k === 'type') return `<select data-j="${i}.${k}">${C.JOINTS.map(x => `<option value="${x.code}" ${j.type === x.code ? 'selected' : ''}>${x.code}</option>`).join('')}</select>`;
+      if (k === 'material') return `<select data-j="${i}.${k}">${Object.keys(f.density).map(x => `<option ${j.material === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+      if (k === 'process') return `<select data-j="${i}.${k}">${Object.keys(f.efficiency).map(x => `<option ${j.process === x ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
+      return `<input data-j="${i}.${k}" value="${esc(j[k])}" style="width:${w}px">`;
+    };
+    return `<h1>Dự toán vật tư: ${esc(b.name)} ${b.sample ? SAMPLE : ''}</h1>
+    <div class="box"><div class="fg"><label class="f"><span>Tên dự toán</span><input id="bname" value="${esc(b.name)}"></label><label class="f"><span>Dự án</span><select id="breq"><option value="">—</option>${S.reqs.map(r => `<option value="${r.id}" ${b.reqId === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
+    <label class="f"><span>Dự phòng mua thêm (%) – trống = ${n2(f.contingency * 100)}% mặc định</span><input id="bcont" value="${esc(b.contingency)}" inputmode="decimal"></label></div>
+    <p class="mu">Kiểu: ${C.JOINTS.map(x => `<b>${x.code}</b> ${esc(x.name)}`).join('; ')}. Đơn vị mm. Nhập <b>Dài</b> (m) cho mối thẳng hoặc <b>OD ống</b> (mm) cho mối vòng; SL = số mối. Góc: α (V, X) là góc rãnh tổng; β (HV) là góc vát một mép.</p></div>
+    <div class="box scroll"><table id="jt"><tr>${JF.map(x => `<th>${x[1]}</th>`).join('')}<th></th></tr>${(b.joints || []).map((j, i) => `<tr>${JF.map(([k, , w]) => `<td>${cell(j, i, k, w)}</td>`).join('')}<td><button class="btn sm danger" data-deljoint="${i}">×</button></td></tr>`).join('')}</table>
+    <div class="bar"><button class="btn" id="addj">+ Thêm mối</button><button class="btn" id="calc">Tính lại</button><button class="btn pri" id="bsave">Lưu</button><button class="btn" id="bimp">Nhập CSV</button><input type="file" id="bfile" accept=".csv" style="display:none"><button class="btn" id="bexp">Xuất Excel (CSV)</button><button class="btn" id="bprt">In / PDF</button>${b.id && !b.sample ? '' : ''}<button class="btn danger" id="bdel">Xoá dự toán</button></div></div>
+    <div id="bres"></div>`;
+  }
+  function bomResult(b) {
+    const f = factors(); const r = C.calcBOM(b.joints || [], { contingency: b.contingency === '' || b.contingency === undefined ? null : b.contingency / 100 }, f);
+    const conf = f.confirmed ? '' : CONF;
+    return `<h2>Kết quả theo mối</h2><div class="box scroll"><table><tr><th>Mã</th><th>Công thức tiết diện</th><th>Rãnh mm²</th><th>+Nhô</th><th>Tổng mm²</th><th>Chiều dài m</th><th>ρ g/cm³</th><th>Kim loại đắp kg</th><th>Hiệu suất</th><th>Tiêu thụ kg</th><th>Thuốc kg</th><th>Khí m³</th></tr>
+    ${r.lines.map(({ j, r: x }) => `<tr><td>${esc(j.id)}</td><td class="mu">${esc(x.formula)}</td><td>${n2(x.grooveArea, 1)}</td><td>${n2(x.reinf, 1)}</td><td>${n2(x.area, 1)}</td><td>${n2(x.L, 3)} <span class="mu">(${esc(x.lengthHow)})</span></td><td>${n2(x.rho)}</td><td><b>${n2(x.deposited, 3)}</b></td><td>${n2(x.eff)}</td><td><b>${n2(x.consumed, 3)}</b></td><td>${x.flux ? n2(x.flux, 2) : ''}</td><td>${x.gas !== null ? n2(x.gas, 2) : '<span class="mu">cần tốc độ đắp</span>'}</td></tr>`).join('')}</table>
+    <p class="mu">Kim loại đắp = tiết diện × chiều dài × ρ. Tiêu thụ = kim loại đắp ÷ hiệu suất đắp. Khí = lưu lượng × thời gian hồ quang (= kim loại đắp ÷ tốc độ đắp, chỉ tính khi nhập tốc độ đắp). Hệ số: ${esc(f.source)} ${conf}</p></div>
+    <h2>Tổng hợp cần mua (dự phòng ${n2(r.contingency * 100)}%)</h2><div class="box scroll"><table><tr><th>Vật liệu hàn</th><th>Quá trình</th><th>Kim loại đắp kg</th><th>Tiêu thụ kg</th><th>Cần mua kg</th><th>Quy cách kg</th><th>Số đơn vị đóng gói</th><th>Mua (làm tròn) kg</th><th>Thuốc SAW kg</th><th>Khí m³</th></tr>
+    ${r.totals.map(t => `<tr><td><b>${esc(t.consumable)}</b></td><td>${esc(t.process)}</td><td>${n2(t.deposited, 2)}</td><td>${n2(t.consumed, 2)}</td><td><b>${n2(t.toBuy, 2)}</b></td><td>${n2(t.pack)}</td><td>${t.packs === null ? '' : t.packs}</td><td><b>${t.toBuyRounded === null ? '' : n2(t.toBuyRounded)}</b></td><td>${t.fluxToBuy ? n2(t.fluxToBuy, 1) : ''}</td><td>${t.gas ? n2(t.gas, 2) : ''}</td></tr>`).join('')}</table></div>`;
+  }
+  function bindBom(b) {
+    const readJ = () => { document.querySelectorAll('[data-j]').forEach(el => { const [i, k] = el.dataset.j.split('.'); const nk = ['t', 'b', 'c', 'alpha', 'z', 'reinf', 'length', 'od', 'qty', 'pack', 'depRate', 'gasFlow'];
+      let v = el.value; if (nk.includes(k)) { v = v.trim() === '' ? '' : Number(v.replace(',', '.')); if (isNaN(v)) v = ''; } b.joints[+i][k] = v; });
+      b.name = $('#bname').value; b.reqId = $('#breq').value; const c = $('#bcont').value.trim(); b.contingency = c === '' ? '' : Number(c.replace(',', '.')); };
+    const upd = () => { readJ(); $('#bres').innerHTML = bomResult(b); };
+    const rer = () => { render(bomPage(b)); bindBom(b); };
+    $('#bres').innerHTML = bomResult(b);
+    document.querySelectorAll('[data-j]').forEach(el => el.onchange = upd);
+    $('#calc').onclick = upd;
+    $('#addj').onclick = () => { readJ(); const last = b.joints[b.joints.length - 1] || {}; b.joints.push({ id: 'J' + (b.joints.length + 1), type: 'V', t: '', b: 2, c: 2, alpha: 60, reinf: '', length: '', qty: 1, material: last.material || 'Thép C-Mn', process: last.process || 'SMAW', consumable: last.consumable || '', pack: last.pack || '' }); rer(); };
+    document.querySelectorAll('[data-deljoint]').forEach(x => x.onclick = () => { readJ(); b.joints.splice(+x.dataset.deljoint, 1); rer(); });
+    $('#bsave').onclick = async () => { readJ(); const i = S.boms.findIndex(x => x.id === b.id); if (i < 0) S.boms.push(b); else S.boms[i] = b; hist(b, 'Lưu'); await save(); toast('Đã lưu dự toán'); if (location.hash !== '#/bom/' + b.id) go('#/bom/' + b.id); };
+    $('#bdel').onclick = async () => { if (!await uiConfirm('Xoá dự toán này?')) return; S.boms = S.boms.filter(x => x.id !== b.id); await save(); go('#/bom'); };
+    $('#bimp').onclick = () => $('#bfile').click();
+    $('#bfile').onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { readJ(); const res = IO.importJoints(r.result); b.joints.push(...res.items); rer(); toast(`Nhập ${res.items.length} mối` + (res.errors.length ? `; lỗi: ${res.errors.map(x => 'dòng ' + x.line + ' ' + x.msg).join('; ')}` : ''), 7000); }; r.readAsText(f, 'utf-8'); };
+    $('#bexp').onclick = () => { readJ(); const r = C.calcBOM(b.joints, { contingency: b.contingency === '' ? null : b.contingency / 100 }, factors());
+      const rows = [['DỰ TOÁN VẬT TƯ HÀN', b.name], [], ['Mã', 'Mô tả', 'Kiểu', 't', 'b', 'c', 'góc', 'z', 'Nhô mm2', 'Tiết diện mm2', 'Chiều dài m', 'Vật liệu', 'Quá trình', 'Vật liệu hàn', 'Kim loại đắp kg', 'Hiệu suất', 'Tiêu thụ kg']];
+      r.lines.forEach(({ j, r: x }) => rows.push([j.id, j.desc, j.type, j.t, j.b, j.c, j.alpha, j.z, x.reinf, x.area.toFixed(2), x.L.toFixed(3), j.material, j.process, j.consumable, x.deposited === null ? '' : x.deposited.toFixed(3), x.eff, x.consumed === null ? '' : x.consumed.toFixed(3)]));
+      rows.push([], ['TỔNG HỢP', 'Dự phòng ' + (r.contingency * 100) + '%'], ['Vật liệu hàn', 'Quá trình', 'Kim loại đắp kg', 'Tiêu thụ kg', 'Cần mua kg', 'Quy cách kg', 'Số đơn vị', 'Mua làm tròn kg', 'Thuốc kg', 'Khí m3']);
+      r.totals.forEach(t => rows.push([t.consumable, t.process, t.deposited.toFixed(2), t.consumed.toFixed(2), t.toBuy.toFixed(2), t.pack || '', t.packs === null ? '' : t.packs, t.toBuyRounded === null ? '' : t.toBuyRounded, t.fluxToBuy ? t.fluxToBuy.toFixed(1) : '', t.gas ? t.gas.toFixed(2) : '']));
+      rows.push([], ['Hệ số: ' + factors().source + (factors().confirmed ? '' : ' – CẦN KỸ SƯ XÁC NHẬN')]);
+      download((b.name || 'du-toan').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '.csv', IO.toCSV(rows), 'text/csv'); };
+    $('#bprt').onclick = () => { upd(); if (EMBED) return uiAlert(EMBED_MSG); $('#print').innerHTML = `<h1>${esc(S.settings.company)} – Dự toán vật tư hàn</h1><p>${esc(b.name)} – ${new Date().toLocaleDateString('vi-VN')}</p>` + $('#bres').innerHTML.replace(/<span class="b conf"[^>]*>[^<]*<\/span>/g, '<b>(Cần kỹ sư xác nhận)</b>'); window.print(); };
+  }
+
+  // ---------- Quy tắc ----------
+  function pageRules() {
+    const R = rules(); const f = factors(); const ap = isApprover();
+    return `<h1>Quy tắc kỹ thuật và hệ số</h1><div class="warn">Bảng quy tắc ban đầu do AI soạn từ hiểu biết chung về ASME IX, <b>chưa được đối chiếu với bản tiêu chuẩn PHATECO đang dùng</b>. Người duyệt (Trưởng phòng QA/QC) đối chiếu từng quy tắc với bản gốc rồi tích "Đã xác nhận". ${ap ? '' : 'Chọn người dùng có quyền duyệt để xác nhận.'}</div>
+    <div class="box scroll"><table><tr><th>Mã</th><th>Điều khoản</th><th>Loại</th><th>Nội dung</th><th>Xác nhận</th></tr>${R.map(r => `<tr><td>${r.id}</td><td class="nowrap">${esc(r.std)} ${esc(r.clause)}<br><span class="mu">${esc(r.ed)}</span></td><td>${esc(r.cat)}</td><td><b>${esc(r.title)}</b><br>${esc(r.desc)}</td><td class="nowrap"><label class="cb"><input type="checkbox" data-rule="${r.id}" ${r.confirmed ? 'checked' : ''} ${ap ? '' : 'disabled'}> Đã xác nhận</label>${r.confirmed ? `<span class="mu">${esc(r.by || '')}<br>${fmtDate(r.at)}</span>` : CONF}</td></tr>`).join('')}</table></div>
+    <h2>Bảng QW-451.1 dùng trong ứng dụng (mm, quy đổi từ inch)</h2><div class="box scroll"><table><tr><th>T mẫu PQR (mm)</th><th>T min chứng nhận</th><th>T max chứng nhận</th><th>t max (t &lt; 19 mm)</th><th>t max (t ≥ 19 mm)</th></tr>${C.QW451_1.map(r => `<tr><td>${r.Tfrom} ≤ T &lt; ${r.Tto > 1e8 ? '∞' : r.Tto}</td><td>${r.minT}</td><td>${r.maxT}</td><td>${r.tMax}</td><td>${r.tMaxThick || '2t'}</td></tr>`).join('')}</table><p class="mu">Khi có va đập: min T theo QW-403.6. Các trường hợp đặc biệt (GMAW ngắn mạch QW-403.10, mẫu thử dọc, hàn sửa…) chưa đưa vào – kỹ sư xem xét riêng.</p></div>
+    <h2>Hệ số tính vật tư ${f.confirmed ? `<span class="b pass">Đã xác nhận – ${esc(f.confirmedBy || '')}</span>` : CONF}</h2><div class="box"><p class="mu">${esc(f.source)}</p><div class="fg" id="fac">
+      ${Object.entries(f.density).map(([k, v]) => `<label class="f"><span>ρ ${esc(k)} (g/cm³)</span><input data-fd="${esc(k)}" value="${v}" ${ap ? '' : 'disabled'}></label>`).join('')}
+      ${Object.entries(f.efficiency).map(([k, v]) => `<label class="f"><span>Hiệu suất đắp ${k}</span><input data-fe="${k}" value="${v}" ${ap ? '' : 'disabled'}></label>`).join('')}
+      <label class="f"><span>Tỉ lệ thuốc/dây SAW</span><input id="ffl" value="${f.sawFluxRatio}" ${ap ? '' : 'disabled'}></label><label class="f"><span>Dự phòng mặc định (0,10 = 10%)</span><input id="fct" value="${f.contingency}" ${ap ? '' : 'disabled'}></label></div>
+      ${ap ? `<div class="bar"><button class="btn pri" id="fsave">Lưu hệ số</button><label class="cb"><input type="checkbox" id="fconf" ${f.confirmed ? 'checked' : ''}> Đã đối chiếu, xác nhận hệ số</label></div>` : ''}</div>`;
+  }
+  function bindRules() {
+    document.querySelectorAll('[data-rule]').forEach(cb => cb.onchange = async () => { S.rules[cb.dataset.rule] = cb.checked ? { confirmed: true, by: me().name, at: now() } : { confirmed: false }; await save(); route(); });
+    const fs = $('#fsave'); if (fs) fs.onclick = async () => { const num = v => Number(String(v).replace(',', '.'));
+      const o = { density: {}, efficiency: {} }; let bad = false;
+      document.querySelectorAll('[data-fd]').forEach(e => { const v = num(e.value); if (!(v > 0)) bad = true; o.density[e.dataset.fd] = v; });
+      document.querySelectorAll('[data-fe]').forEach(e => { const v = num(e.value); if (!(v > 0 && v <= 1)) bad = true; o.efficiency[e.dataset.fe] = v; });
+      o.sawFluxRatio = num($('#ffl').value); o.contingency = num($('#fct').value);
+      if (bad || !(o.sawFluxRatio >= 0) || !(o.contingency >= 0)) return toast('Giá trị không hợp lệ (hiệu suất trong 0–1)');
+      o.confirmed = $('#fconf').checked; if (o.confirmed) { o.confirmedBy = me().name; o.confirmedAt = now(); }
+      S.factors = o; await save(); toast('Đã lưu hệ số'); route(); };
+  }
+
+  // ---------- Cài đặt ----------
+  function pageSettings() {
+    const ap = isApprover() || me().role === 'admin';
+    return `<h1>Cài đặt</h1><div class="box"><h2 style="margin-top:0">Công ty</h2><div class="fg"><label class="f"><span>Tên công ty (in trên tài liệu)</span><input id="cname" value="${esc(S.settings.company)}"></label><label class="f"><span>Địa chỉ</span><input id="caddr" value="${esc(S.settings.address)}"></label><label class="f"><span>Logo</span><input type="file" id="clogo" accept="image/*"></label></div>${S.settings.logo ? `<img src="${S.settings.logo}" style="max-height:50px">` : ''}<div class="bar"><button class="btn pri" id="csave">Lưu</button></div></div>
+    <div class="box"><h2 style="margin-top:0">Người dùng</h2><p class="mu">Bản offline: chọn người dùng + mã PIN chỉ để ghi tên vào lịch sử, <b>không phải bảo mật thật</b>. Người duyệt phải khác người lập.</p>
+    <div class="scroll"><table><tr><th>Họ tên</th><th>Chức danh</th><th>Vai trò</th><th>PIN</th><th></th></tr>${S.settings.users.map((u, i) => `<tr><td><input data-u="${i}.name" value="${esc(u.name)}"></td><td><input data-u="${i}.title" value="${esc(u.title)}"></td><td><select data-u="${i}.role">${[['engineer', 'Kỹ sư hàn'], ['approver', 'Người duyệt'], ['admin', 'Quản trị + duyệt']].map(([v, t]) => `<option value="${v}" ${u.role === v ? 'selected' : ''}>${t}</option>`).join('')}</select></td><td><input data-u="${i}.pin" type="password" value="${esc(u.pin)}" style="width:80px"></td><td>${S.settings.users.length > 1 ? `<button class="btn sm danger" data-delu="${i}">Xoá</button>` : ''}</td></tr>`).join('')}</table></div>
+    <div class="bar"><button class="btn" id="uadd">+ Thêm người dùng</button><button class="btn pri" id="usave" ${ap ? '' : 'disabled title="Chỉ người duyệt/quản trị"'}>Lưu người dùng</button></div></div>
+    <div class="box"><h2 style="margin-top:0">Sao lưu và khôi phục</h2><p>Dữ liệu chỉ nằm trong trình duyệt của máy này. Sao lưu định kỳ ra tệp JSON và cất ở nơi an toàn. ${S.lastBackup ? 'Lần gần nhất: ' + fmtDate(S.lastBackup) : 'Chưa sao lưu lần nào.'}</p>
+    <div class="bar"><button class="btn pri" id="bk">Sao lưu ra tệp JSON</button><button class="btn" id="rs">Khôi phục từ JSON</button><input type="file" id="rsf" accept=".json,application/json" style="display:none"></div>
+    <div class="bar"><button class="btn" id="smp">Nạp lại dữ liệu mẫu</button><button class="btn danger" id="wipe">Xoá toàn bộ dữ liệu</button></div></div>
+    <p class="mu">Ks Hàn PHATECO – giai đoạn 1 (bản 0.1). Đặc tả: docs/DAC-TA.md.</p>`;
+  }
+  function bindSettings() {
+    $('#csave').onclick = async () => { S.settings.company = $('#cname').value; S.settings.address = $('#caddr').value; await save(); toast('Đã lưu'); };
+    $('#clogo').onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = async () => { S.settings.logo = r.result; await save(); route(); }; r.readAsDataURL(f); };
+    const readU = () => document.querySelectorAll('[data-u]').forEach(el => { const [i, k] = el.dataset.u.split('.'); S.settings.users[+i][k] = el.value; });
+    $('#uadd').onclick = () => { readU(); S.settings.users.push({ id: uid('u'), name: 'Người dùng mới', title: '', role: 'engineer', pin: '' }); render(pageSettings()); bindSettings(); };
+    document.querySelectorAll('[data-delu]').forEach(b => b.onclick = () => { readU(); S.settings.users.splice(+b.dataset.delu, 1); if (!S.settings.users.some(u => u.id === S.settings.currentUser)) S.settings.currentUser = S.settings.users[0].id; render(pageSettings()); bindSettings(); });
+    $('#usave').onclick = async () => { readU(); await save(); userBar(); toast('Đã lưu người dùng'); };
+    $('#bk').onclick = async () => { S.lastBackup = now(); await save(); download(`kshan-saoluu-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(S, null, 1), 'application/json'); route(); };
+    $('#rs').onclick = () => $('#rsf').click();
+    $('#rsf').onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = async () => { try { const o = JSON.parse(r.result); if (!o || !Array.isArray(o.pqrs) || !o.settings) throw new Error('Không đúng định dạng sao lưu'); if (!await uiConfirm(`Khôi phục: ${o.pqrs.length} PQR, ${(o.wpss || []).length} WPS, ${(o.reqs || []).length} yêu cầu, ${(o.boms || []).length} dự toán. Dữ liệu hiện tại sẽ bị thay thế. Tiếp tục?`)) return; S = Object.assign(blank(), o); await save(); userBar(); toast('Đã khôi phục'); go('#/'); } catch (err) { uiAlert('Lỗi khôi phục: ' + err.message); } }; r.readAsText(f); };
+    $('#smp').onclick = async () => { loadSample(S); await save(); toast('Đã nạp dữ liệu mẫu (không ghi đè dữ liệu cùng số)'); };
+    $('#wipe').onclick = async () => { if (!await uiConfirm('Xoá TOÀN BỘ dữ liệu trên máy này? Nên sao lưu trước.')) return; if (await uiPrompt('Gõ XOA để xác nhận') !== 'XOA') return; await KSStore.clear(); S = blank(); await save(); userBar(); go('#/'); route(); };
+  }
+
+  // ---------- người dùng ----------
+  function userBar() {
+    const u = me();
+    $('#user').innerHTML = `Người dùng: <select id="usel">${S.settings.users.map(x => `<option value="${x.id}" ${x.id === u.id ? 'selected' : ''}>${esc(x.name)} (${{ engineer: 'KS hàn', approver: 'Duyệt', admin: 'QT' }[x.role]})</option>`).join('')}</select>`;
+    $('#usel').onchange = async e => { const t = S.settings.users.find(x => x.id === e.target.value); if (t.pin && await uiPrompt('Mã PIN của ' + t.name, true) !== t.pin) { toast('Sai PIN'); return userBar(); } S.settings.currentUser = t.id; await save(); userBar(); route(); };
+  }
+
+  // ---------- router ----------
+  function render(html) { $('#app').innerHTML = html; document.querySelectorAll('tr.click').forEach(tr => tr.onclick = e => { if (e.target.closest('a,button,input')) return; go(tr.dataset.href); }); }
+  function route() {
+    const h = location.hash.replace(/^#\/?/, ''); const [path, qs] = h.split('?'); const [a, b] = path.split('/'); const q = new URLSearchParams(qs || '');
+    document.querySelectorAll('#menu a').forEach(x => x.classList.toggle('on', x.getAttribute('href') === '#/' + (a || '')));
+    window.scrollTo(0, 0);
+    try {
+      if (!a) return render(pageHome());
+      if (a === 'pqr') {
+        if (!b) { render(pqrList()); return bindPqrList(); }
+        if (b === 'new') { const p = { std: 'ASME IX', rev: 0, processes: [{}], bm1: {}, bm2: {} }; render(pqrForm(p)); return bindPqrForm(p); }
+        if (b === 'import') { render(pqrImport()); return bindPqrImport(); }
+        const p = S.pqrs.find(x => x.id === b); if (!p) return render('<p>Không tìm thấy PQR.</p>');
+        render(pqrView(p)); bindWorkflow(p, 'pqrs', 'pqr', () => { if (p.status === 'issued') return; render(pqrForm(clone(p))); bindPqrForm(clone(p)); });
+        $('#prt').onclick = () => printDoc(p, 'pqr'); $('#dcx').onclick = () => wordDoc(p, 'pqr'); return;
+      }
+      if (a === 'req') {
+        if (!b) return render(reqList());
+        if (b === 'new') { const r = { std: 'ASME IX', processes: [{}], bm1: {}, bm2: {}, pwht: 'NONE' }; render(reqForm(r)); return bindReqForm(r); }
+        const r = S.reqs.find(x => x.id === b); if (!r) return render('<p>Không tìm thấy.</p>'); render(reqView(r)); return bindReqView(r);
+      }
+      if (a === 'wps') {
+        if (!b) return render(wpsList());
+        if (b === 'new') { render(wpsNew()); return bindWpsNew(); }
+        const w = S.wpss.find(x => x.id === b); if (!w) return render('<p>Không tìm thấy.</p>');
+        render(wpsView(w)); bindWorkflow(w, 'wpss', 'wps', () => { render(wpsForm(clone(w))); bindWpsForm(clone(w)); });
+        $('#prt').onclick = () => printDoc(w, 'wps'); $('#dcx').onclick = () => wordDoc(w, 'wps');
+        const tw = $('#towps'); if (tw) tw.onclick = async () => { const nw = clone(w); nw.id = uid('wps'); nw.kind = 'WPS'; nw.wpsNo = nextNo('WPS'); nw.rev = 0; nw.status = 'draft'; nw.fromId = w.id; nw.createdBy = me().name; nw.createdById = me().id; nw.createdTitle = me().title || ''; nw.issuedBy = ''; nw.issuedAt = ''; nw.history = []; hist(nw, 'Tạo', 'Từ preWPS ' + w.wpsNo); S.wpss.push(nw); await save(); go('#/wps/' + nw.id); };
+        return;
+      }
+      if (a === 'bom') {
+        if (!b) return render(bomList());
+        let bo;
+        if (b === 'new') { const rq = S.reqs.find(x => x.id === q.get('req')); bo = { id: uid('bom'), name: rq ? 'Dự toán – ' + rq.name : 'Dự toán mới', reqId: rq ? rq.id : '', contingency: '', joints: [{ id: 'J1', type: 'V', t: rq ? rq.T : '', b: 2, c: 2, alpha: 60, reinf: '', length: '', qty: 1, material: 'Thép C-Mn', process: rq && rq.processes && rq.processes[0] ? rq.processes[0].code : 'SMAW', consumable: '', pack: '' }], history: [] }; }
+        else { bo = S.boms.find(x => x.id === b); if (!bo) return render('<p>Không tìm thấy.</p>'); bo = clone(bo); }
+        render(bomPage(bo)); return bindBom(bo);
+      }
+      if (a === 'rules') { render(pageRules()); return bindRules(); }
+      if (a === 'settings') { render(pageSettings()); return bindSettings(); }
+      render('<p>Không có trang này.</p>');
+    } catch (e) { console.error(e); render(`<div class="err">Lỗi hiển thị: ${esc(e.message)}</div>`); }
+  }
+
+  async function init() {
+    S = await KSStore.load();
+    if (!S) { S = blank(); loadSample(S); await save(); }
+    S = Object.assign(blank(), S);
+    if (EMBED) { const bn = document.createElement('div'); bn.className = 'warn'; bn.style.margin = '0'; bn.style.borderRadius = '0'; bn.textContent = 'BẢN XEM MẪU – dữ liệu giả định, chỉ lưu trên trình duyệt của người xem. Xuất Word/PDF/CSV, in và chạy offline chỉ có ở bản trên máy.'; document.body.insertBefore(bn, document.body.firstChild); }
+    userBar(); window.addEventListener('hashchange', route); route();
+    if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { });
+    window.KSApp = { get state() { return S; }, save, route };
+  }
+  init();
+})();

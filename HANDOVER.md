@@ -1,0 +1,53 @@
+# HANDOVER – Ks Hàn PHATECO (Trợ lý Kỹ sư hàn)
+
+Cập nhật: 07/12/2026 · Mốc: **Giai đoạn 1 xong, chờ anh Dũng xem**
+
+## 1. Mở ứng dụng
+- Cách nhanh: mở `index.html` bằng Chrome/Edge (bấm đúp). Dữ liệu lưu trong trình duyệt của máy đó.
+- Cách có offline/cài lên điện thoại (PWA): chạy qua máy chủ web, ví dụ trong thư mục này `npx http-server -p 8080` rồi mở http://localhost:8080, hoặc đưa lên Netlify/GitHub Pages (GitHub Pages của kho này).
+- Lần đầu mở có sẵn **DỮ LIỆU MẪU** (5 PQR giả định, 1 yêu cầu dự án, 1 dự toán). Xoá ở Cài đặt khi dùng thật.
+- Người dùng mặc định: "Kỹ sư hàn (mẫu)" và "Trưởng phòng QA/QC (mẫu)" – đổi ở góc trên phải. Đặt tên thật và PIN ở Cài đặt.
+
+## 2. Đã có (giai đoạn 1)
+| Chức năng | Ở đâu |
+|---|---|
+| Kho PQR: nhập tay, nhập CSV/Excel hàng loạt (báo dòng lỗi), lọc theo quá trình/P-No./F-No./chiều dày cần hàn/va đập/PWHT/trạng thái, đính kèm tệp, dải áp dụng suy ra | Kho PQR |
+| Yêu cầu dự án → so khớp toàn kho, lý do không đạt kèm điều khoản, kết hợp nhiều quá trình (QW-200.4), đề xuất PQR mới khi không có PQR đạt | Yêu cầu dự án |
+| preWPS → WPS, kiểm tra dải tự động, chặn gửi duyệt khi ngoài dải/thiếu biến số | preWPS / WPS |
+| Luồng duyệt 2 cấp: Nháp → Gửi duyệt → Ban hành/Trả lại (bắt buộc lý do); người duyệt ≠ người lập; ban hành khoá sửa; sửa đổi tạo Rev mới, bản cũ "Đã thay thế"; lịch sử phiên bản có "đổi gì" | PQR, WPS |
+| Xuất WPS/PQR ra Word (.docx) và In/PDF theo bố cục QW-482/QW-483 (mẫu tạm) | Nút trên trang PQR/WPS |
+| Dự toán vật tư: vát V/X/nửa V/I/mối góc, mối thẳng hoặc mối vòng ống, hiệu suất đắp, dự phòng, làm tròn theo quy cách, thuốc SAW, khí; xuất CSV mở bằng Excel; in | Vật tư hàn |
+| Bảng quy tắc ASME IX (15 quy tắc) + bảng QW-451.1 + hệ số vật tư, có nguồn và nút "Đã xác nhận" cho người duyệt | Quy tắc & hệ số |
+| Sao lưu/khôi phục JSON, nhắc sao lưu, xoá dữ liệu | Cài đặt |
+
+## 3. Việc anh Dũng / kỹ sư PHATECO cần làm trước khi dùng thật
+1. **Đối chiếu bảng quy tắc** (trang Quy tắc & hệ số) với bản ASME IX PHATECO đang dùng, tích "Đã xác nhận" từng dòng. Đến khi đó mọi kết quả mang nhãn vàng "Cần kỹ sư xác nhận".
+2. **Đối chiếu hệ số vật tư** (hiệu suất đắp: SMAW 0,60; GTAW 0,97; GMAW 0,93; FCAW 0,85…; khối lượng riêng; dự phòng 10%) – đây là giá trị tham khảo phổ biến do AI soạn.
+3. Xác nhận/sửa giả định GĐ-1…GĐ-7 trong `docs/DAC-TA.md`.
+4. Gửi mẫu PQR/WPS/WPQ PHATECO (nếu có) để thay mẫu xuất tạm.
+5. Gửi danh sách PQR thật (Excel) để nhập qua tệp mẫu CSV.
+
+## 4. Kết quả kiểm tra (Agent kiểm tra)
+- Kiểm thử tự động lõi: `node tests/core.test.js` (36 ca) và `node tests/io.test.js` (8 ca) – **44/44 đạt**.
+- Kiểm tra giao diện bằng trình duyệt thật (Playwright, `tests/e2e/qa*.js`, đường dẫn trong script trỏ tới môi trường dựng, cần sửa nếu chạy lại): lần 1 đạt 12/13 tiêu chí, trả lại NT-12 (vỡ khung 360 px ở form PQR) và 8 lỗi khác (lưu sửa không quay về trang xem, lọc chiều dày dấu phẩy, quyền rút/duyệt, bộ nhớ đệm offline không cập nhật, WPS thiếu dải chiều dày và chức danh người lập trên bản in, số dòng CSV khi ô nhiều dòng, nhãn "fail" tiếng Anh, thiếu nhãn xác nhận ở vài bảng). **Đã sửa hết, chạy lại: 13/13 đạt, không lỗi console.**
+- NT-9 đối chiếu tệp SoloWeld 136: tiết diện rãnh 227,1 mm², kim loại đắp 1,993 kg/m – khớp.
+
+## 5. Giới hạn đã biết
+- Bản offline: PIN chỉ để ghi tên, **không phải bảo mật**; ai dùng máy cũng chọn được người duyệt. Cần máy chủ + đăng nhập (Supabase) nếu dùng chung, ký chính thức.
+- Mỗi máy một kho dữ liệu riêng; trao đổi bằng tệp sao lưu JSON.
+- Quy tắc mới có ASME IX ở mức biến số cốt yếu chính; chưa có: QW-403.10 (GMAW ngắn mạch), QW-424 mở rộng, biến số thợ hàn, AWS D1.1, ISO 15614-1.
+- Xuất Excel là CSV (Excel mở được); chưa xuất .xlsx có định dạng.
+- Không tính chế độ hàn (dòng/áp/số đường) – theo GĐ-7.
+
+## 6. Giai đoạn 2 (đề xuất thứ tự)
+1. Ghi thông số khi hàn PQR theo từng lớp, cảnh báo vượt dải (có dải từ pWPS).
+2. Phiếu yêu cầu thử nghiệm PQR (số mẫu, vị trí, tiêu chí theo QW-150…QW-190).
+3. Nhập kết quả thử từ ảnh/PDF/Word/Excel → người dùng xác nhận số trích xuất → đánh giá → ban hành PQR.
+4. Thợ hàn: yêu cầu đánh giá theo WPS, ghi thông số, phiếu thử, chứng nhận WPQ và thẻ thợ.
+5. Bộ quy tắc AWS D1.1 / ISO; nâng lên máy chủ nếu > 3 người dùng chung.
+
+## 7. Cấu trúc
+`index.html` · `src/core.js` (quy tắc, kiểm tra dải, vật tư – không phụ thuộc giao diện) · `src/io.js` (CSV) · `src/docx.js` (Word) · `src/store.js` (IndexedDB) · `src/app.js` (giao diện) · `data/sample.js` (dữ liệu mẫu) · `sw.js`, `manifest.webmanifest` (PWA) · `tests/` · `docs/DAC-TA.md`.
+
+## 8. Ngân sách
+Dùng trong hạn mức sẵn có của phiên, không mua thêm. Ước tính đến mốc này khoảng 20 USD / 100 USD (ước lượng, không có đồng hồ đo chính xác).
