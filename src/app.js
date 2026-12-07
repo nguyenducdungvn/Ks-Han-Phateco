@@ -105,6 +105,7 @@
       h += F(o, mode === 'pqr' ? 'Chiều dày đắp t (mm)' : 'Chiều dày đắp t (mm) – để trống nếu 1 quá trình', b + 't', { type: 'num', req: mode === 'pqr' });
       h += F(o, 'F-No. (QW-432)', b + 'fno', { options: FNO_OPTS, req: true }) + F(o, 'A-No. (QW-442)', b + 'ano', { options: ANO_OPTS, req: true });
       h += F(o, 'Khí bảo vệ (Shielding gas)', b + 'gas', { ph: 'Ar 99.99% / CO2 100%' });
+      if (mode === 'req') h += F(o, 'Vật liệu hàn (AWS / cấp phê duyệt đăng kiểm)', b + 'aws', { ph: 'E71T-1C 3YH10' });
       if (mode !== 'req') {
         h += F(o, 'SFA No.', b + 'sfa', { ph: '5.1' }) + F(o, 'AWS Class', b + 'aws', { ph: 'E7018' }) + F(o, 'Đường kính que/dây (mm)', b + 'dia') +
           F(o, 'Lưu lượng khí (L/phút)', b + 'gasFlow') + F(o, 'Loại dòng (AC/DC)', b + 'current', { options: ['AC', 'DC'] }) + F(o, 'Cực tính (Polarity)', b + 'polarity', { options: ['EP', 'EN', '—'] }) +
@@ -123,7 +124,7 @@
   function checkTable(res) {
     if (!res.rows.length) return '<p class="mu">Không có dòng kiểm tra.</p>';
     return `<div class="scroll"><table><tr><th>Biến số</th><th>Yêu cầu/WPS</th><th>PQR</th><th>Kết quả</th><th>Điều khoản</th><th>Ghi chú</th></tr>${res.rows.map(r =>
-      `<tr><td>${esc(r.item)}</td><td>${esc(r.req)}</td><td>${esc(r.pqr)}</td><td>${resBadge(r.status)}${r.confirm ? '<br>' + CONF : ''}</td><td class="nowrap">ASME IX ${esc(r.clause)}</td><td>${esc(r.note)}</td></tr>`).join('')}</table></div>`;
+      `<tr><td>${esc(r.item)}</td><td>${esc(r.req)}</td><td>${esc(r.pqr)}</td><td>${resBadge(r.status)}${r.confirm ? '<br>' + CONF : ''}</td><td class="nowrap">${esc(r.std || 'ASME IX')} ${esc(r.clause)}</td><td>${esc(r.note)}</td></tr>`).join('')}</table></div>`;
   }
 
   // ---------- workflow ----------
@@ -187,7 +188,7 @@
     const unconf = rules().filter(r => !r.confirmed).length;
     const cnt = (arr, f) => arr.filter(f).length;
     const days = S.lastBackup ? Math.floor((Date.now() - new Date(S.lastBackup)) / 864e5) : null;
-    return `<section class="hero"><h1>Trợ lý Kỹ sư hàn</h1><p>Từ yêu cầu dự án đến preWPS, WPS và dự toán vật tư hàn – có kiểm soát, truy được nguồn điều khoản và PQR. Giai đoạn 1 theo ASME IX.</p></section>
+    return `<section class="hero"><h1>Trợ lý Kỹ sư hàn</h1><p>Từ yêu cầu dự án đến preWPS, WPS và dự toán vật tư hàn – có kiểm soát, truy được nguồn điều khoản và PQR. Hỗ trợ ASME IX, đăng kiểm tàu (DNV, ABS, NK, LR, BV, VR theo nền IACS UR W28), API 1104 và DNV-ST-F101 cho đường ống.</p></section>
     ${unconf ? `<div class="warn">${unconf}/${rules().length} quy tắc kỹ thuật chưa được kỹ sư xác nhận. Mọi kết quả dùng các quy tắc này mang nhãn ${CONF}. <a href="#/rules">Xem và xác nhận</a></div>` : ''}
     ${days === null || days > 7 ? `<div class="warn">Dữ liệu chỉ lưu trên trình duyệt của máy này. ${days === null ? 'Chưa sao lưu lần nào.' : 'Lần sao lưu gần nhất ' + days + ' ngày trước.'} <a href="#/settings">Sao lưu ngay</a></div>` : ''}
     <div class="stats">
@@ -215,7 +216,7 @@
       if (q.proc && !(p.processes || []).some(x => x.code === q.proc)) return false;
       if (q.pno && ![p.bm1 && p.bm1.pno, p.bm2 && p.bm2.pno].includes(q.pno)) return false;
       if (q.fno && !(p.processes || []).some(x => String(x.fno) === q.fno)) return false;
-      if (q.thk !== undefined && q.thk !== '') { const rg = C.thicknessRange(p.T, q.impact === 'y'); const tk = Number(String(q.thk).replace(',', '.')); if (!rg || isNaN(tk) || tk < rg.min || tk > rg.max) return false; }
+      if (q.thk !== undefined && q.thk !== '') { const rg = C.fam(p.std) === 'IACS' ? C.w28Range(p.T, p.singleRun) : C.thicknessRange(p.T, q.impact === 'y'); const tk = Number(String(q.thk).replace(',', '.')); if (!rg || isNaN(tk) || tk < rg.min || tk > rg.max) return false; }
       if (q.impact === 'y' && !p.impact) return false;
       if (q.pwht && p.pwht !== q.pwht) return false;
       if (q.status && p.status !== q.status) return false;
@@ -230,17 +231,23 @@
       ${sel('impact', [['y', 'Có thử va đập']], 'Va đập')}${sel('pwht', PWHT_OPTS, 'PWHT')}${sel('status', Object.entries(STATUS), 'Trạng thái')}
     </div><button class="btn sm" id="qclear">Xoá bộ lọc</button> <span class="mu">${list.length}/${S.pqrs.length} PQR</span></div>
     <div class="box scroll"><table><tr><th>Số PQR</th><th>Rev</th><th>Quá trình</th><th>Vật liệu (P-No.)</th><th>T mẫu</th><th>Dải T (QW-451.1)${rules().find(r => r.id === 'R-THK').confirmed ? '' : '<br>' + CONF}</th><th>F-No.</th><th>Va đập</th><th>PWHT</th><th>Trạng thái</th></tr>
-    ${list.map(p => { const rg = C.thicknessRange(p.T, p.impact); return `<tr class="click" data-href="#/pqr/${p.id}"><td><b>${esc(p.pqrNo)}</b> ${p.sample ? SAMPLE : ''}</td><td>${esc(p.rev)}</td><td>${(p.processes || []).map(x => esc(x.code)).join(' + ')}</td><td>${esc(p.bm1 && p.bm1.spec)} (P${esc(p.bm1 && p.bm1.pno)}${p.bm2 && p.bm2.pno !== p.bm1.pno ? ' – P' + esc(p.bm2.pno) : ''})</td><td>${n2(p.T)}</td><td class="nowrap">${rg ? n2(rg.min) + ' – ' + n2(rg.max) : '—'}</td><td>${(p.processes || []).map(x => esc(x.fno)).join('/')}</td><td>${p.impact ? 'Có' : ''}</td><td>${esc(C.pwhtName(p.pwht) || '').slice(0, 18)}</td><td>${stBadge(p.status)}</td></tr>`; }).join('') || '<tr><td colspan="10" class="mu">Không có PQR phù hợp.</td></tr>'}</table></div>`;
+    ${list.map(p => { const rg = C.qualifiedRange(p); return `<tr class="click" data-href="#/pqr/${p.id}"><td><b>${esc(p.pqrNo)}</b> ${p.sample ? SAMPLE : ''}</td><td>${esc(p.rev)}</td><td>${(p.processes || []).map(x => esc(x.code)).join(' + ')}</td><td>${esc(p.bm1 && p.bm1.spec)} (P${esc(p.bm1 && p.bm1.pno)}${p.bm2 && p.bm2.pno !== p.bm1.pno ? ' – P' + esc(p.bm2.pno) : ''})</td><td>${n2(p.T)}</td><td class="nowrap">${rg ? n2(rg.min) + ' – ' + n2(rg.max) : '—'}</td><td>${(p.processes || []).map(x => esc(x.fno)).join('/')}</td><td>${p.impact ? 'Có' : ''}</td><td>${esc(C.pwhtName(p.pwht) || '').slice(0, 18)}</td><td>${stBadge(p.status)}</td></tr>`; }).join('') || '<tr><td colspan="10" class="mu">Không có PQR phù hợp.</td></tr>'}</table></div>`;
   }
   function bindPqrList() {
     document.querySelectorAll('[data-q]').forEach(el => el.oninput = el.onchange = () => { pqrList.q[el.dataset.q] = el.value; const f = document.activeElement && document.activeElement.dataset.q; render(pqrList()); bindPqrList(); if (f) { const e = document.querySelector(`[data-q="${f}"]`); e.focus(); if (e.setSelectionRange && e.type !== 'select-one') e.setSelectionRange(e.value.length, e.value.length); } });
     $('#qclear').onclick = () => { pqrList.q = {}; route(); };
   }
 
+  const STD_OPTS = C.STANDARDS.map(x => [x.id, x.id + ' – ' + x.scope.split(/[–(,]/)[0].trim()]);
+  const SOC_OPTS = C.SOCIETIES.map(x => [x.code, x.code + ' – ' + x.name]);
+  function classFields(o, kind) {
+    return `<fieldset><legend>Đăng kiểm tàu / đường ống (khi tiêu chuẩn là IACS UR W28, API 1104 hoặc DNV-ST-F101)</legend><div class="fg">${F(o, kind === 'pqr' ? 'Đăng kiểm chứng kiến' : 'Đăng kiểm của dự án', 'society', { options: SOC_OPTS })}${F(o, 'Cấp thép / mác ống', 'grade', { ph: 'AH36, EH36, API 5L X52…' })}${F(o, 'Hàn một lượt mỗi phía (single-run)', 'singleRun', { type: 'check' })}</div>
+    <p class="mu">Với dự án đăng kiểm, dải chiều dày/cấp thép/tư thế/nhiệt lượng kiểm theo IACS UR W28 (nền chung của DNV, ABS, NK, LR, BV; VR theo QCVN 21). Quy phạm riêng của từng đăng kiểm có thể khác – ${CONF}</p></fieldset>`;
+  }
   function pqrForm(p) {
     return `<h1>${p.id ? 'Sửa PQR ' + esc(p.pqrNo) : 'Nhập PQR'}</h1><form id="frm" class="box">
-    <fieldset><legend>Chung</legend><div class="fg">${F(p, 'Số PQR', 'pqrNo', { req: true })}${F(p, 'Rev', 'rev', { type: 'num' })}${F(p, 'Tiêu chuẩn', 'std', { options: ['ASME IX', 'AWS D1.1', 'ISO 15614-1'], blank: false })}${F(p, 'Ngày hàn', 'date', { type: 'date' })}${F(p, 'WPS hỗ trợ (pWPS)', 'wpsRef')}${F(p, 'Kiểu liên kết (Joint)', 'jointType', { ph: 'Giáp mối vát V' })}${F(p, 'Dạng', 'form', { options: ['Tấm', 'Ống'] })}${F(p, 'Đường kính ngoài ống (mm)', 'od', { type: 'num' })}</div></fieldset>
-    ${bmFields(p, 'bm1', 'Vật liệu cơ bản 1 (QW-403)')}${bmFields(p, 'bm2', 'Vật liệu cơ bản 2')}
+    <fieldset><legend>Chung</legend><div class="fg">${F(p, 'Số PQR', 'pqrNo', { req: true })}${F(p, 'Rev', 'rev', { type: 'num' })}${F(p, 'Tiêu chuẩn', 'std', { options: STD_OPTS, blank: false })}${F(p, 'Ngày hàn', 'date', { type: 'date' })}${F(p, 'WPS hỗ trợ (pWPS)', 'wpsRef')}${F(p, 'Kiểu liên kết (Joint)', 'jointType', { ph: 'Giáp mối vát V' })}${F(p, 'Dạng', 'form', { options: ['Tấm', 'Ống'] })}${F(p, 'Đường kính ngoài ống (mm)', 'od', { type: 'num' })}</div></fieldset>
+    ${classFields(p, 'pqr')}${bmFields(p, 'bm1', 'Vật liệu cơ bản 1 (QW-403)')}${bmFields(p, 'bm2', 'Vật liệu cơ bản 2')}
     <fieldset><legend>Chiều dày, vị trí, nhiệt</legend><div class="fg">${F(p, 'Chiều dày mẫu T (mm)', 'T', { type: 'num', req: true })}${F(p, 'Vị trí hàn (QW-405)', 'position', { options: C.POSITIONS })}${F(p, 'Hàn đứng lên (uphill)', 'uphill', { type: 'check' })}
       ${F(p, 'Preheat tối thiểu (°C) – QW-406.1', 'preheat', { type: 'num', req: true })}${F(p, 'Nhiệt độ giữa lớp max (°C)', 'interpass', { type: 'num' })}${F(p, 'PWHT (QW-407.1)', 'pwht', { options: PWHT_OPTS, req: true })}${F(p, 'Nhiệt độ PWHT (°C)', 'pwhtTemp')}${F(p, 'Thời gian PWHT (h)', 'pwhtTime')}
       ${F(p, 'Có thử va đập (Impact)', 'impact', { type: 'check' })}${F(p, 'Nhiệt độ thử va đập (°C)', 'impactTemp', { type: 'num' })}</div></fieldset>
@@ -273,7 +280,36 @@
     };
     $('#saveC').onclick = () => doSave(true); $('#saveD').onclick = () => doSave(false);
   }
+  function pqrViewClass(p, fm) {
+    const miss = C.missingEssentials(p); const R = rules(); const conf = id => (R.find(r => r.id === id) || {}).confirmed ? '' : ' ' + CONF;
+    const rg = C.w28Range(p.T, p.singleRun); const soc = C.SOCIETIES.find(x => x.code === p.society); const sd = C.STANDARDS.find(x => x.id === p.std) || {};
+    const pg = C.parseGrade(p.grade);
+    const range = fm === 'IACS' ? `
+      <div>Chiều dày</div><div>${rg ? `${n2(rg.min)} – ${n2(rg.max)} mm (IACS UR W28 §5 Table 2${p.singleRun ? ', một lượt' : ', nhiều lượt'})${conf('W-THK')}` : 'Ngoài bảng – kỹ sư xét'}</div>
+      <div>Cấp thép</div><div>${pg ? `${esc(p.grade)} và các cấp có độ dai thấp hơn; ${pg.group === 'N' ? 'cùng và tối đa hai mức bền thấp hơn' : 'cùng và một mức bền thấp hơn'} (§5.2.1)` : 'Không nhận dạng được cấp thép'}${conf('W-GRADE')}</div>
+      <div>Tư thế</div><div>${esc(p.position)}${/2G|PC/i.test(p.position || '') ? ' (kèm 1G/PA)' : ''} (§5.4)${conf('W-POS')}</div>
+      <div>Nhiệt lượng</div><div>${(p.processes || []).map(x => (x.heatInput === '' || x.heatInput == null || isNaN(+x.heatInput)) ? esc(x.code) + ': chưa có' : `${esc(x.code)}: ${n2(x.heatInput * 0.75)} – ${n2(Math.min(x.heatInput * 1.25, 5.5))} kJ/mm`).join('; ')} (§5.7)${conf('W-HI')}</div>
+      <div>Preheat / giữa lớp</div><div>≥ ${n2(p.preheat)} °C / ≤ ${n2(p.interpass)} °C (§5.8)${conf('W-PRE')}</div>
+      <div>Thử nghiệm bắt buộc</div><div>2 kéo ngang, 4 uốn${+p.T >= 12 ? ' cạnh' : ''}, Charpy, macro, độ cứng HV10 (§4.2.2)${p.impact ? '' : ' – <b>PQR chưa có va đập</b>'}${conf('W-TEST')}</div>`
+      : `<div>Dải áp dụng</div><div>Ứng dụng chưa có dải số cho ${esc(p.std)}. Kỹ sư đối chiếu bảng biến số cốt yếu (${fm === 'API' ? 'API 1104' : 'DNV-ST-F101 Appendix C'}).${conf(fm === 'API' ? 'P-API' : 'P-F101')}</div>${fm === 'F101' ? '<div>AUT</div><div>Kiểm tra siêu âm tự động mối hàn vòng: DNV-RP-F118 (chứng nhận hệ thống AUT, không phải quy trình hàn).</div>' : ''}`;
+    return `<h1>${fm === 'IACS' ? 'WPQR' : 'PQR'} ${esc(p.pqrNo)} – Rev ${esc(p.rev)} ${stBadge(p.status)} ${p.sample ? SAMPLE : ''}</h1>
+    ${workflowBar(p, 'pqr', miss.length === 0, miss.length ? 'Thiếu biến số: ' + miss.join(', ') : '')}
+    <div class="bar"><button class="btn" id="prt">In / Lưu PDF</button><button class="btn" id="dcx">Xuất Word</button><a class="btn" href="#/pqr">← Danh sách</a></div>
+    ${miss.length ? `<div class="err"><b>Thiếu thông tin – chỉ ở trạng thái nháp:</b><ul>${miss.map(m => '<li>' + esc(m) + '</li>').join('')}</ul></div>` : ''}
+    <div class="box"><h2 style="margin-top:0">Phạm vi chứng nhận suy ra (đề xuất – kỹ sư kiểm tra)</h2><div class="kv">
+      <div>Tiêu chuẩn</div><div>${esc(sd.name || p.std)}${sd.note ? `<br><span class="mu">${esc(sd.note)}</span>` : ''}</div>
+      <div>Đăng kiểm</div><div>${soc ? esc(soc.code + ' – ' + soc.doc) : '—'}</div>${range}
+      <div>PWHT</div><div>${esc(C.pwhtName(p.pwht))}</div></div></div>
+    <div class="box"><h2 style="margin-top:0">Dữ liệu</h2><div class="kv">
+      <div>Ngày hàn</div><div>${esc(p.date)}</div><div>Liên kết / dạng</div><div>${esc(p.jointType)} – ${esc(p.form)} ${p.od ? 'OD ' + esc(p.od) + ' mm' : ''}</div>
+      <div>Cấp thép / mác</div><div>${esc(p.grade)}</div><div>T mẫu</div><div>${n2(p.T)} mm${p.singleRun ? ' (một lượt)' : ''}</div><div>Vị trí</div><div>${esc(p.position)} ${p.uphill ? '(đứng lên)' : ''}</div>
+      <div>Preheat / giữa lớp</div><div>${n2(p.preheat)} / ${n2(p.interpass)} °C</div><div>Va đập</div><div>${p.impact ? 'Có, ' + n2(p.impactTemp) + ' °C' : 'Không'}</div>
+      <div>Kết quả thử</div><div>${esc(p.tests)}</div><div>Ghi chú</div><div>${esc(p.note)}</div>
+      <div>Người lập / duyệt</div><div>${esc(p.createdBy || '')} / ${esc(p.issuedBy || '')} ${p.issuedAt ? fmtDate(p.issuedAt) : ''}</div></div>
+      ${procTable(p.processes)}<h3>Đính kèm</h3>${attList(p, false)}</div>${historyBox(p)}`;
+  }
   function pqrView(p) {
+    const fm = C.fam(p.std); if (fm !== 'ASME' && fm !== 'AWS' && fm !== 'ISO') return pqrViewClass(p, fm);
     const rg = C.thicknessRange(p.T, p.impact); const miss = C.missingEssentials(p); const R = rules();
     const conf = id => (R.find(r => r.id === id) || {}).confirmed ? '' : ' ' + CONF;
     return `<h1>PQR ${esc(p.pqrNo)} – Rev ${esc(p.rev)} ${stBadge(p.status)} ${p.sample ? SAMPLE : ''}</h1>
@@ -324,8 +360,8 @@
   const usablePqrs = () => S.pqrs.filter(p => p.status !== 'superseded' && p.status !== 'draft' || (p.status === 'draft' && C.missingEssentials(p).length === 0));
   function reqForm(r) {
     return `<h1>${r.id ? 'Sửa yêu cầu' : 'Nhập yêu cầu dự án'}</h1><form id="frm" class="box">
-    <fieldset><legend>Dự án</legend><div class="fg">${F(r, 'Tên dự án / hạng mục', 'name', { req: true })}${F(r, 'Khách hàng', 'customer')}${F(r, 'Tiêu chuẩn', 'std', { options: ['ASME IX', 'AWS D1.1', 'ISO 15614-1'], blank: false })}${F(r, 'Spec khách hàng', 'spec')}${F(r, 'Điều kiện làm việc', 'service', { ph: 'Nhiệt độ, áp suất, môi chất…' })}</div></fieldset>
-    ${bmFields(r, 'bm1', 'Vật liệu cơ bản 1')}${bmFields(r, 'bm2', 'Vật liệu cơ bản 2')}
+    <fieldset><legend>Dự án</legend><div class="fg">${F(r, 'Tên dự án / hạng mục', 'name', { req: true })}${F(r, 'Khách hàng', 'customer')}${F(r, 'Tiêu chuẩn', 'std', { options: STD_OPTS, blank: false })}${F(r, 'Spec khách hàng', 'spec')}${F(r, 'Điều kiện làm việc', 'service', { ph: 'Nhiệt độ, áp suất, môi chất…' })}</div></fieldset>
+    ${classFields(r, 'req')}${bmFields(r, 'bm1', 'Vật liệu cơ bản 1')}${bmFields(r, 'bm2', 'Vật liệu cơ bản 2')}
     <fieldset><legend>Liên kết và nhiệt</legend><div class="fg">${F(r, 'Chiều dày T (mm)', 'T', { type: 'num', req: true })}${F(r, 'Dạng', 'form', { options: ['Tấm', 'Ống'] })}${F(r, 'Đường kính ngoài (mm)', 'od', { type: 'num' })}${F(r, 'Kiểu liên kết', 'jointType')}${F(r, 'Vị trí hàn', 'position', { ph: '1G, 2G, 3G' })}${F(r, 'Có hàn đứng lên', 'uphill', { type: 'check' })}
       ${F(r, 'Preheat tối thiểu (°C)', 'preheat', { type: 'num', req: true })}${F(r, 'Nhiệt độ giữa lớp max (°C)', 'interpass', { type: 'num' })}${F(r, 'PWHT', 'pwht', { options: PWHT_OPTS, req: true })}${F(r, 'Yêu cầu va đập', 'impact', { type: 'check' })}${F(r, 'Nhiệt độ va đập (°C)', 'impactTemp', { type: 'num' })}</div></fieldset>
     <fieldset><legend>Quá trình hàn dự kiến</legend>${procRows(r, 'req')}</fieldset>
@@ -354,7 +390,7 @@
       <div>Nhiệt</div><div>Preheat PQR ≤ ${n2((+r.preheat || 0) + 55)} °C (để WPS dùng được ${n2(r.preheat)} °C, QW-406.1); PWHT (QW-407.1): ${esc(C.pwhtName(r.pwht))}${r.impact ? `; thử va đập ở ${n2(r.impactTemp)} °C` : ''}</div>
       <div>Lý do PQR gần nhất không đạt</div><div>${all[0] ? esc(all[0].pqr.pqrNo) + ': ' + all[0].res.rows.filter(x => x.status !== 'pass').map(x => esc(x.item + ' – ' + (x.note || C.pwhtName(''))) + ' (' + esc(x.clause) + ')').join('; ') : 'Kho PQR trống'}</div></div>${CONF}</div>`;
     return `<h1>${esc(r.name)} ${r.sample ? SAMPLE : ''}</h1><div class="bar"><button class="btn" id="edit">Sửa yêu cầu</button><a class="btn" href="#/bom/new?req=${r.id}">Dự toán vật tư</a><a class="btn" href="#/req">← Danh sách</a></div>
-    <div class="box"><div class="kv"><div>Khách hàng / tiêu chuẩn</div><div>${esc(r.customer)} – ${esc(r.std)} ${esc(r.spec)}</div><div>Vật liệu</div><div>${esc(r.bm1 && r.bm1.spec)} P${esc(r.bm1 && r.bm1.pno)} + ${esc(r.bm2 && r.bm2.spec)} P${esc(r.bm2 && r.bm2.pno)}</div>
+    <div class="box"><div class="kv"><div>Khách hàng / tiêu chuẩn</div><div>${esc(r.customer)} – ${esc(r.std)} ${esc(r.spec)}${r.society ? ' – đăng kiểm ' + esc(r.society) : ''}</div><div>Vật liệu</div><div>${r.grade ? 'Cấp thép/mác ' + esc(r.grade) + (C.fam(r.std) === 'ASME' ? ' – ' : '') : ''}${C.fam(r.std) === 'ASME' || !r.grade ? `${esc(r.bm1 && r.bm1.spec)} P${esc(r.bm1 && r.bm1.pno)} + ${esc(r.bm2 && r.bm2.spec)} P${esc(r.bm2 && r.bm2.pno)}` : ''}</div>
     <div>T / dạng</div><div>${n2(r.T)} mm – ${esc(r.form)} ${r.od ? 'OD ' + esc(r.od) : ''} – ${esc(r.jointType)}</div><div>Quá trình</div><div>${(r.processes || []).map(x => `${esc(x.code)} F${esc(x.fno)}/A${esc(x.ano)} ${x.t ? 't=' + esc(x.t) : ''}`).join(' + ')}</div>
     <div>Nhiệt</div><div>Preheat ${n2(r.preheat)} °C, giữa lớp ${n2(r.interpass)} °C, ${esc(C.pwhtName(r.pwht))}</div><div>Va đập</div><div>${r.impact ? 'Có, ' + n2(r.impactTemp) + ' °C' : 'Không'}</div></div>
     ${rm.length ? `<div class="err">Yêu cầu còn thiếu: ${rm.map(esc).join(', ')}</div>` : ''}</div>
@@ -376,7 +412,7 @@
   function makeWps(r, pqrIds, kind) {
     const pq = pqrIds.map(id => S.pqrs.find(p => p.id === id)).filter(Boolean);
     const w = { id: uid('wps'), kind, wpsNo: nextNo(kind === 'WPS' ? 'WPS' : 'pWPS'), rev: 0, status: 'draft', reqId: r.id, pqrIds, createdBy: me().name, createdById: me().id, createdTitle: me().title || '', date: new Date().toISOString().slice(0, 10),
-      std: r.std || 'ASME IX', bm1: clone(r.bm1 || {}), bm2: clone(r.bm2 || {}), T: r.T, form: r.form, od: r.od, jointType: r.jointType, position: r.position, uphill: r.uphill,
+      std: r.std || 'ASME IX', society: r.society, grade: r.grade, singleRun: r.singleRun, bm1: clone(r.bm1 || {}), bm2: clone(r.bm2 || {}), T: r.T, form: r.form, od: r.od, jointType: r.jointType, position: r.position, uphill: r.uphill,
       preheat: r.preheat, interpass: r.interpass, pwht: r.pwht, impact: r.impact, impactTemp: r.impactTemp,
       processes: (r.processes || []).map(rp => { const src = pq.find(p => (p.processes || []).some(x => x.code === rp.code)); const sp = src ? src.processes.find(x => x.code === rp.code) : {};
         return { code: rp.code, t: rp.t, fno: rp.fno || sp.fno, ano: rp.ano || sp.ano, gas: rp.gas || sp.gas || '', sfa: sp.sfa || '', aws: sp.aws || '', dia: sp.dia || '', gasFlow: sp.gasFlow || '', current: sp.current || '', polarity: sp.polarity || '', amps: sp.amps || '', volts: sp.volts || '', speed: sp.speed || '', heatInput: rp.heatInput || (r.impact ? sp.heatInput : '') || '', src: src ? src.pqrNo : '' }; }),
@@ -404,9 +440,9 @@
   function wpsForm(w) {
     const opts = S.pqrs.filter(p => p.status !== 'superseded').map(p => [p.id, `${p.pqrNo} Rev ${p.rev} (${(p.processes || []).map(x => x.code).join('+')}, T ${p.T})`]);
     return `<h1>Sửa ${esc(w.kind)} ${esc(w.wpsNo)}</h1><form id="frm" class="box">
-    <fieldset><legend>Chung</legend><div class="fg">${F(w, 'Số WPS', 'wpsNo', { req: true })}${F(w, 'Ngày', 'date', { type: 'date' })}${F(w, 'Tiêu chuẩn', 'std', { options: ['ASME IX'], blank: false })}${F(w, 'Kiểu liên kết', 'jointType')}${F(w, 'Dạng', 'form', { options: ['Tấm', 'Ống'] })}${F(w, 'Đường kính ngoài (mm)', 'od', { type: 'num' })}</div>
+    <fieldset><legend>Chung</legend><div class="fg">${F(w, 'Số WPS', 'wpsNo', { req: true })}${F(w, 'Ngày', 'date', { type: 'date' })}${F(w, 'Tiêu chuẩn', 'std', { options: STD_OPTS, blank: false })}${F(w, 'Kiểu liên kết', 'jointType')}${F(w, 'Dạng', 'form', { options: ['Tấm', 'Ống'] })}${F(w, 'Đường kính ngoài (mm)', 'od', { type: 'num' })}</div>
       <p class="f"><span class="mu">PQR hỗ trợ (giữ Ctrl để chọn nhiều)</span><select multiple id="pqrIds" size="${Math.min(6, opts.length || 1)}">${opts.map(([v, t]) => `<option value="${v}" ${(w.pqrIds || []).includes(v) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></p></fieldset>
-    ${bmFields(w, 'bm1', 'Vật liệu cơ bản 1')}${bmFields(w, 'bm2', 'Vật liệu cơ bản 2')}
+    ${classFields(w, 'wps')}${bmFields(w, 'bm1', 'Vật liệu cơ bản 1')}${bmFields(w, 'bm2', 'Vật liệu cơ bản 2')}
     <fieldset><legend>Chiều dày, vị trí, nhiệt</legend><div class="fg">${F(w, 'Chiều dày áp dụng T (mm)', 'T', { type: 'num', req: true })}${F(w, 'Vị trí hàn', 'position')}${F(w, 'Hàn đứng lên', 'uphill', { type: 'check' })}${F(w, 'Preheat tối thiểu (°C)', 'preheat', { type: 'num', req: true })}${F(w, 'Giữa lớp max (°C)', 'interpass', { type: 'num' })}${F(w, 'PWHT', 'pwht', { options: PWHT_OPTS, req: true })}${F(w, 'Yêu cầu va đập', 'impact', { type: 'check' })}${F(w, 'Nhiệt độ va đập (°C)', 'impactTemp', { type: 'num' })}</div></fieldset>
     <fieldset><legend>Quá trình, vật liệu hàn, đặc tính điện</legend>${procRows(w, 'wps')}</fieldset>
     <fieldset><legend>Kỹ thuật (QW-410)</legend><div class="fg">${F(w, 'Đường hàn thẳng/lắc (Bead)', 'tech.bead')}${F(w, 'Làm sạch giữa lớp', 'tech.cleaning')}${F(w, 'Dũi chân (Back gouging)', 'tech.backGouging')}${F(w, 'Ghi chú kỹ thuật', 'tech.note', { type: 'area' })}</div></fieldset>
@@ -426,7 +462,7 @@
     <div class="bar"><button class="btn" id="prt">In / Lưu PDF</button><button class="btn" id="dcx">Xuất Word</button>${w.kind === 'preWPS' ? '<button class="btn" id="towps">Chuyển thành WPS</button>' : ''}<a class="btn" href="#/wps">← Danh sách</a></div>
     <div class="box"><h2 style="margin-top:0">Kiểm tra dải áp dụng so với PQR hỗ trợ ${resBadge(c.summary)} ${c.needsConfirm ? CONF : ''}</h2>${c.summary === 'fail' ? '<div class="err">Có giá trị ngoài dải PQR – không gửi duyệt được. Sửa WPS hoặc chọn/lập PQR khác.</div>' : ''}${checkTable(c)}</div>
     <div class="box"><h2 style="margin-top:0">Nội dung</h2><div class="kv"><div>Dự án</div><div>${rq ? `<a href="#/req/${rq.id}">${esc(rq.name)}</a>` : '—'}</div><div>PQR hỗ trợ</div><div>${(w.pqrIds || []).map(id => { const p = S.pqrs.find(x => x.id === id); return p ? `<a href="#/pqr/${p.id}">${esc(p.pqrNo)} Rev ${esc(p.rev)}</a> ${stBadge(p.status)}` : ''; }).join(', ') || '—'}</div>
-    <div>Vật liệu</div><div>${esc(w.bm1 && w.bm1.spec)} P${esc(w.bm1 && w.bm1.pno)} + ${esc(w.bm2 && w.bm2.spec)} P${esc(w.bm2 && w.bm2.pno)}</div><div>T áp dụng</div><div>${n2(w.T)} mm</div><div>Vị trí</div><div>${esc(w.position)}</div>
+    <div>Vật liệu</div><div>${w.grade ? esc(w.grade) + (w.society ? ' (' + esc(w.society) + ')' : '') + ' – ' : ''}${esc(w.bm1 && w.bm1.spec)} P${esc(w.bm1 && w.bm1.pno)} + ${esc(w.bm2 && w.bm2.spec)} P${esc(w.bm2 && w.bm2.pno)}</div><div>T áp dụng</div><div>${n2(w.T)} mm</div><div>Vị trí</div><div>${esc(w.position)}</div>
     <div>Nhiệt</div><div>Preheat ≥ ${n2(w.preheat)} °C; giữa lớp ≤ ${n2(w.interpass)} °C; ${esc(C.pwhtName(w.pwht))}</div><div>Kỹ thuật</div><div>${esc([w.tech && w.tech.bead, w.tech && w.tech.cleaning, w.tech && w.tech.backGouging, w.tech && w.tech.note].filter(Boolean).join('; '))}</div>
     <div>Người lập / duyệt</div><div>${esc(w.createdBy)} / ${esc(w.issuedBy || '')} ${w.issuedAt ? fmtDate(w.issuedAt) : ''}</div></div>${procTable(w.processes)}
     <p class="mu">Thông số điện chép từ PQR (cột nguồn: ${(w.processes || []).map(p => esc(p.code + ' ← ' + (p.src || '—'))).join('; ')}). Kỹ sư đặt dải WPS phù hợp.</p></div>${historyBox(w)}`;
@@ -438,20 +474,21 @@
     const c = isW ? C.checkWPS(d, S.pqrs, rules()) : null;
     const status = d.status === 'issued' ? 'BAN HÀNH' : 'BẢN NHÁP – CHƯA BAN HÀNH';
     const title = isW ? (d.kind === 'preWPS' ? 'ĐẶC TẢ QUY TRÌNH HÀN SƠ BỘ (preWPS)' : 'ĐẶC TẢ QUY TRÌNH HÀN (WPS)') : 'BIÊN BẢN CHẤP NHẬN QUY TRÌNH HÀN (PQR)';
-    const form = isW ? 'Theo bố cục ASME IX QW-482 (mẫu tạm, chờ mẫu PHATECO)' : 'Theo bố cục ASME IX QW-483 (mẫu tạm, chờ mẫu PHATECO)';
+    const fmD = C.fam(d.std); const soc = C.SOCIETIES.find(x => x.code === d.society);
+    const form = fmD !== 'ASME' && fmD !== 'AWS' && fmD !== 'ISO' ? `Theo ${d.std}${soc ? ' – đăng kiểm ' + soc.code : ''} (mẫu tạm theo bố cục QW-48x, chờ mẫu PHATECO/mẫu của đăng kiểm)` : (isW ? 'Theo bố cục ASME IX QW-482 (mẫu tạm, chờ mẫu PHATECO)' : 'Theo bố cục ASME IX QW-483 (mẫu tạm, chờ mẫu PHATECO)');
     const S2 = [];
     S2.push({ head: true, rows: [[S.settings.company, title], [`Số: ${isW ? d.wpsNo : d.pqrNo}   Rev: ${d.rev}`, `Ngày: ${d.date || ''}   Trạng thái: ${status}`], [isW ? 'PQR hỗ trợ: ' + (pq.map(p => p.pqrNo + ' Rev ' + p.rev).join(', ') || '—') : 'pWPS: ' + (d.wpsRef || ''), form]] });
     S2.push({ h: 'Liên kết (QW-402)', rows: [['Kiểu liên kết', d.jointType || ''], ['Dạng', `${d.form || ''} ${d.od ? 'OD ' + d.od + ' mm' : ''}`]] });
-    const rg = !isW ? C.thicknessRange(d.T, d.impact) : null;
-    S2.push({ h: 'Vật liệu cơ bản (QW-403)', rows: [['Vật liệu 1', `${(d.bm1 || {}).spec || ''}  P-No. ${(d.bm1 || {}).pno || ''}  Group ${(d.bm1 || {}).gno || ''}`], ['Vật liệu 2', `${(d.bm2 || {}).spec || ''}  P-No. ${(d.bm2 || {}).pno || ''}  Group ${(d.bm2 || {}).gno || ''}`],
+    const rg = !isW ? C.qualifiedRange(d) : null;
+    S2.push({ h: 'Vật liệu cơ bản (QW-403)', rows: [...(d.grade || d.society ? [['Cấp thép / mác – đăng kiểm', `${d.grade || ''}${soc ? ' – ' + soc.code + ' (' + soc.doc + ')' : ''}`]] : []), ['Vật liệu 1', `${(d.bm1 || {}).spec || ''}  P-No. ${(d.bm1 || {}).pno || ''}  Group ${(d.bm1 || {}).gno || ''}`], ['Vật liệu 2', `${(d.bm2 || {}).spec || ''}  P-No. ${(d.bm2 || {}).pno || ''}  Group ${(d.bm2 || {}).gno || ''}`],
       [isW ? 'Chiều dày áp dụng T' : 'Chiều dày mẫu T', `${d.T} mm` + (rg ? `  → dải chứng nhận ${rg.min}–${rg.max} mm (${rg.clauses.join(', ')})` : '')],
-      ...(isW ? [['Dải chiều dày được chứng nhận', pq.map(p => { const r2 = C.thicknessRange(p.T, d.impact); return r2 ? `${p.pqrNo}: ${r2.min}–${r2.max} mm (ASME IX ${r2.clauses.join(', ')})` : ''; }).join('; ') + (rules().find(r => r.id === 'R-THK').confirmed ? '' : ' – cần kỹ sư xác nhận')]] : [])] });
+      ...(isW ? [['Dải chiều dày được chứng nhận', pq.map(p => { const r2 = C.fam(p.std) === 'IACS' ? C.w28Range(p.T, p.singleRun) : C.thicknessRange(p.T, d.impact); return r2 ? `${p.pqrNo}: ${r2.min}–${r2.max} mm (${C.fam(p.std) === 'IACS' ? '' : 'ASME IX '}${r2.clauses.join(', ')})` : `${p.pqrNo}: kỹ sư xác định`; }).join('; ') + (rules().find(r => r.id === 'R-THK').confirmed ? '' : ' – cần kỹ sư xác nhận')]] : [])] });
     S2.push({ h: 'Vị trí (QW-405) – Nhiệt (QW-406, QW-407)', rows: [['Vị trí hàn', `${d.position || ''}${d.uphill ? ' – đứng lên' : ''}`], ['Preheat tối thiểu', `${d.preheat} °C`], ['Nhiệt độ giữa lớp tối đa', d.interpass !== '' && d.interpass !== undefined ? d.interpass + ' °C' : ''], ['PWHT', `${C.pwhtName(d.pwht)} ${d.pwhtTemp || ''} ${d.pwhtTime ? d.pwhtTime + ' h' : ''}`], ['Va đập', d.impact ? 'Có, ' + d.impactTemp + ' °C' : 'Không']] });
     S2.push({ h: 'Quá trình, vật liệu hàn (QW-404), khí (QW-408), đặc tính điện (QW-409)', table: [['Quá trình', 't max (mm)', 'F-No.', 'A-No.', 'SFA / AWS', 'Ø (mm)', 'Khí / L/ph', 'Dòng / cực', 'I (A)', 'U (V)', 'v (mm/ph)', 'Q (kJ/mm)'],
       ...(d.processes || []).map(x => [x.code, isW ? (x.t || d.T) : x.t, x.fno, x.ano, `${x.sfa || ''} ${x.aws || ''}`, x.dia, `${x.gas || ''} ${x.gasFlow || ''}`, `${x.current || ''} ${x.polarity || ''}`, x.amps, x.volts, x.speed, x.heatInput])].map(r => r.map(v => v === undefined || v === null ? '' : String(v))) });
     if (isW) S2.push({ h: 'Kỹ thuật (QW-410)', rows: [['Đường hàn', (d.tech || {}).bead || ''], ['Làm sạch', (d.tech || {}).cleaning || ''], ['Dũi chân', (d.tech || {}).backGouging || ''], ['Ghi chú', (d.tech || {}).note || '']] });
     else S2.push({ h: 'Kết quả thử (QW-150 … QW-190)', rows: [['Tóm tắt', d.tests || ''], ['Tệp đính kèm', (d.attachments || []).map(a => a.name).join(', ')]] });
-    if (isW) S2.push({ h: 'Kiểm tra dải áp dụng so với PQR (do ứng dụng đề xuất)', table: [['Biến số', 'WPS', 'PQR', 'Kết quả', 'Điều khoản'], ...c.rows.map(r => [r.item, String(r.req), String(r.pqr), { pass: 'Đạt', fail: 'KHÔNG ĐẠT', missing: 'Thiếu' }[r.status] + (r.confirm ? ' – cần KS xác nhận' : ''), 'ASME IX ' + r.clause])] });
+    if (isW) S2.push({ h: 'Kiểm tra dải áp dụng so với PQR (do ứng dụng đề xuất)', table: [['Biến số', 'WPS', 'PQR', 'Kết quả', 'Điều khoản'], ...c.rows.map(r => [r.item, String(r.req), String(r.pqr), { pass: 'Đạt', fail: 'KHÔNG ĐẠT', missing: 'Thiếu' }[r.status] + (r.confirm ? ' – cần KS xác nhận' : ''), (r.std || 'ASME IX') + ' ' + r.clause])] });
     S2.push({ h: 'Phê duyệt', table: [['', 'Người lập', 'Người duyệt'], ['Họ tên', d.createdBy || '', d.issuedBy || ''], ['Chức danh', d.createdTitle || '', d.issuedTitle || ''], ['Ngày', d.history && d.history[0] ? new Date(d.history[0].at).toLocaleDateString('vi-VN') : (d.date || ''), d.issuedAt ? new Date(d.issuedAt).toLocaleDateString('vi-VN') : ''], ['Chữ ký', '', '']] });
     const notes = [];
     if (d.status !== 'issued') notes.push('Tài liệu chưa được người có thẩm quyền duyệt – không dùng cho sản xuất.');
@@ -543,8 +580,12 @@
   // ---------- Quy tắc ----------
   function pageRules() {
     const R = rules(); const f = factors(); const ap = isApprover();
-    return `<h1>Quy tắc kỹ thuật và hệ số</h1><div class="warn">Bảng quy tắc ban đầu do AI soạn từ hiểu biết chung về ASME IX, <b>chưa được đối chiếu với bản tiêu chuẩn PHATECO đang dùng</b>. Người duyệt (Trưởng phòng QA/QC) đối chiếu từng quy tắc với bản gốc rồi tích "Đã xác nhận". ${ap ? '' : 'Chọn người dùng có quyền duyệt để xác nhận.'}</div>
+    return `<h1>Quy tắc kỹ thuật và hệ số</h1><div class="warn">Bảng quy tắc ban đầu do AI soạn từ hiểu biết chung về ASME IX và bản IACS UR W28 (qua Classification Notes của IRS 7/2026), <b>chưa được đối chiếu với bản tiêu chuẩn PHATECO đang dùng</b>. Người duyệt (Trưởng phòng QA/QC) đối chiếu từng quy tắc với bản gốc rồi tích "Đã xác nhận". ${ap ? '' : 'Chọn người dùng có quyền duyệt để xác nhận.'}</div>
     <div class="box scroll"><table><tr><th>Mã</th><th>Điều khoản</th><th>Loại</th><th>Nội dung</th><th>Xác nhận</th></tr>${R.map(r => `<tr><td>${r.id}</td><td class="nowrap">${esc(r.std)} ${esc(r.clause)}<br><span class="mu">${esc(r.ed)}</span></td><td>${esc(r.cat)}</td><td><b>${esc(r.title)}</b><br>${esc(r.desc)}</td><td class="nowrap"><label class="cb"><input type="checkbox" data-rule="${r.id}" ${r.confirmed ? 'checked' : ''} ${ap ? '' : 'disabled'}> Đã xác nhận</label>${r.confirmed ? `<span class="mu">${esc(r.by || '')}<br>${fmtDate(r.at)}</span>` : CONF}</td></tr>`).join('')}</table></div>
+    <h2>Danh mục tiêu chuẩn và đăng kiểm</h2><div class="box scroll"><table><tr><th>Tiêu chuẩn</th><th>Phạm vi</th><th>Chứng chỉ thợ hàn</th><th>Ghi chú / nguồn</th></tr>${C.STANDARDS.map(x => `<tr><td><b>${esc(x.id)}</b><br><span class="mu">${esc(x.name)}</span></td><td>${esc(x.scope)}</td><td>${esc(x.welder)}</td><td>${esc(x.note || '')}${x.link ? ` <a href="${esc(x.link)}" target="_blank" rel="noopener">nguồn</a>` : ''} ${CONF}</td></tr>`).join('')}</table>
+    <table><tr><th>Đăng kiểm</th><th>Quy phạm hàn tham chiếu</th></tr>${C.SOCIETIES.map(x => `<tr><td><b>${esc(x.code)}</b> – ${esc(x.name)}</td><td>${esc(x.doc)}${x.link ? ` <a href="${esc(x.link)}" target="_blank" rel="noopener">nguồn</a>` : ''}</td></tr>`).join('')}</table>
+    <p class="mu">DNV, ABS, NK, LR, BV là thành viên IACS nên quy phạm hàn dựa trên UR W28; mỗi đăng kiểm có thể có yêu cầu bổ sung. VR không là thành viên IACS – áp dụng QCVN 21. Kỹ sư phải đối chiếu bản quy phạm hiện hành của đăng kiểm dự án.</p></div>
+    <h2>IACS UR W28 – dải chiều dày (§5 Table 2)</h2><div class="box scroll"><table><tr><th>t mẫu (mm)</th><th>Nhiều lượt</th><th>Một lượt mỗi phía</th></tr><tr><td>3 &lt; t ≤ 12</td><td>3 – 2t</td><td>0,5t (≥ 3) – 1,3t</td></tr><tr><td>12 &lt; t ≤ 40</td><td>0,5t – 2t</td><td>0,5t – 1,1t</td></tr><tr><td>40 &lt; t ≤ 100</td><td>0,5t – 2t</td><td>0,7t – 1,1t</td></tr><tr><td>t &gt; 100</td><td>50 – 2t</td><td>—</td></tr></table>${CONF}</div>
     <h2>Bảng QW-451.1 dùng trong ứng dụng (mm, quy đổi từ inch)</h2><div class="box scroll"><table><tr><th>T mẫu PQR (mm)</th><th>T min chứng nhận</th><th>T max chứng nhận</th><th>t max (t &lt; 19 mm)</th><th>t max (t ≥ 19 mm)</th></tr>${C.QW451_1.map(r => `<tr><td>${r.Tfrom} ≤ T &lt; ${r.Tto > 1e8 ? '∞' : r.Tto}</td><td>${r.minT}</td><td>${r.maxT}</td><td>${r.tMax}</td><td>${r.tMaxThick || '2t'}</td></tr>`).join('')}</table><p class="mu">Khi có va đập: min T theo QW-403.6. Các trường hợp đặc biệt (GMAW ngắn mạch QW-403.10, mẫu thử dọc, hàn sửa…) chưa đưa vào – kỹ sư xem xét riêng.</p></div>
     <h2>Hệ số tính vật tư ${f.confirmed ? `<span class="b pass">Đã xác nhận – ${esc(f.confirmedBy || '')}</span>` : CONF}</h2><div class="box"><p class="mu">${esc(f.source)}</p><div class="fg" id="fac">
       ${Object.entries(f.density).map(([k, v]) => `<label class="f"><span>ρ ${esc(k)} (g/cm³)</span><input data-fd="${esc(k)}" value="${v}" ${ap ? '' : 'disabled'}></label>`).join('')}

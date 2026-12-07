@@ -88,5 +88,28 @@ ok(near(xj.area, 40 + 2 * 81 * Math.tan(Math.PI / 6), 1e-6), 'Vát X: b·t + 2·
 const saw = C.calcJoint({ type: 'V', t: 20, b: 0, c: 2, alpha: 60, length: 1, material: 'Thép C-Mn', process: 'SAW' });
 ok(saw.flux !== null && near(saw.flux, saw.consumed, 1e-9), 'SAW có thuốc hàn (tỉ lệ 1:1 mặc định)');
 
+console.log('Đăng kiểm (IACS UR W28) và đường ống');
+let wr = C.w28Range(20); ok(wr.min === 10 && wr.max === 40, 'W28 nhiều lượt t=20 → 10–40');
+wr = C.w28Range(8); ok(wr.min === 3 && wr.max === 16, 'W28 t=8 → 3–16');
+wr = C.w28Range(20, true); ok(wr.min === 10 && wr.max === 22, 'W28 một lượt t=20 → 10–22');
+wr = C.w28Range(120); ok(wr.min === 50 && wr.max === 240, 'W28 t=120 → 50–240');
+ok(C.gradeCovers('EH36', 'AH36') === true, 'EH36 phủ AH36');
+ok(C.gradeCovers('AH36', 'EH36') === false, 'AH36 không phủ EH36');
+ok(C.gradeCovers('DH36', 'A') === true, 'DH36 phủ A (2 mức bền thấp hơn)');
+ok(C.gradeCovers('DH40', 'D') === false, 'DH40 không phủ D (3 mức bền)');
+ok(C.gradeCovers('E460', 'E420') === true && C.gradeCovers('E500', 'E420') === false, 'Thép cường độ cao: chỉ một mức thấp hơn');
+const rq2 = S.reqs.find(x => x.id === 'req-s2'), p6 = P('PQR-MAU-006');
+ok(C.checkPQR(rq2, p6).summary === 'pass', 'PQR-MAU-006 (DNV, EH36, 3G) đáp ứng dự án tàu mẫu');
+let q = clone(rq2); q.preheat = 5; ok(C.checkPQR(q, p6).rows.some(x => x.rule === 'W-PRE' && x.status === 'fail'), 'Preheat thấp hơn khi thử → không đạt');
+q = clone(rq2); q.processes[0].heatInput = 2.4; ok(C.checkPQR(q, p6).rows.some(x => x.rule === 'W-HI' && x.status === 'fail'), 'Nhiệt lượng > 1,25× → không đạt');
+q = clone(rq2); q.position = '3G, 4G'; ok(C.checkPQR(q, p6).rows.some(x => x.rule === 'W-POS' && x.status === 'fail'), '4G với PQR 3G → không đạt');
+q = clone(rq2); q.society = 'ABS'; ok(C.checkPQR(q, p6).rows.some(x => x.rule === 'C-SOC' && x.status === 'missing'), 'Khác đăng kiểm → cần đăng kiểm dự án chấp nhận');
+ok(C.checkPQR(rq2, P('PQR-MAU-001')).rows.some(x => x.rule === 'C-STD' && x.status === 'fail'), 'PQR ASME IX cho dự án đăng kiểm → C-STD không đạt');
+q = clone(rq2); q.T = 45; ok(C.checkPQR(q, p6).rows.some(x => x.rule === 'W-THK' && x.status === 'fail'), 'T=45 ngoài 10–40 → không đạt');
+const p7 = P('PQR-MAU-007'); ok(C.missingEssentials(p7).length === 0, 'PQR API 1104 mẫu đủ trường');
+const rqApi = { std: 'API 1104', grade: 'API 5L X52', T: 9.5, od: 323.9, processes: [{ code: 'SMAW' }], preheat: 50 };
+const cp = C.checkPQR(rqApi, p7); ok(cp.rows.some(x => x.rule === 'P-API' && x.status === 'missing'), 'API 1104: luôn nhắc kỹ sư đối chiếu bảng biến số cốt yếu');
+ok(C.RULES.filter(r => /^(W|C|P)-/.test(r.id)).every(r => r.confirmed === false), 'Mọi quy tắc đăng kiểm/đường ống mới đều cần kỹ sư xác nhận');
+
 console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);

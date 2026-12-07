@@ -65,4 +65,25 @@ ok(has(res, 'info', /OD tối thiểu 25/), 'OD 60,3 → min 25 mm (QW-452.3)');
 const F3 = JSON.parse(JSON.stringify(F)); F3.positions.value = '2G'; ok(has(R.review('WPQ', F3, { now: '2026-12-07' }), 'error', /Tư thế ghi vượt/), 'Thử 2G mà ghi F,H,V,O → lỗi vượt');
 F3.welder.value = ''; ok(has(R.review('WPQ', F3, {}), 'error', /Họ tên thợ/), 'Thiếu tên thợ → lỗi');
 ok(R.detectType('xin chào').type === '', 'Văn bản không liên quan → không nhận diện');
+console.log('WPQR đăng kiểm (IACS UR W28) và đường ống');
+const W_TXT = `WELDING PROCEDURE QUALIFICATION RECORD (WPQR) – PQR No.: WPQR-DNV-11  Date: 05/06/2026
+Witnessed by DNV surveyor. Standard: IACS UR W28 / DNV rules
+Welding Process: FCAW  Base metal: Grade EH36 to Grade EH36  Thickness of test coupon: 20 mm
+Filler: AWS E71T-1C  Shielding gas CO2 100%  Position: 3G uphill  Preheat 15 °C  Interpass 200 °C
+Amps 160-220  Volts 24-28  Heat input 1.8 kJ/mm
+Tensile Test: T1 UTS 530 MPa, T2 UTS 525 MPa
+Bend test: face bend - acceptable; face bend - acceptable; root bend - acceptable; root bend - acceptable
+Hardness HV10 max 362
+Certified by: QA Manager`;
+let FW = R.extract(W_TXT, 'PQR');
+ok(FW.std.value === 'IACS UR W28', 'Nhận tiêu chuẩn IACS UR W28 (có ' + FW.std.value + ')');
+ok(FW.society.value === 'DNV' && FW.grade.value === 'EH36', 'Đọc đăng kiểm DNV và cấp thép EH36');
+let rw = R.review('PQR', FW, {});
+ok(has(rw, 'error', /uốn cạnh/), 'T=20 ≥ 12 mà uốn mặt/chân → lỗi (W28 cần uốn cạnh)');
+ok(has(rw, 'error', /va đập/i), 'Không có Charpy → lỗi');
+ok(has(rw, 'error', /HV10 lớn nhất 362/), 'HV10 362 > 350 → lỗi');
+ok(has(rw, 'info', /10–40 mm/), 'Dải chiều dày W28 t=20 → 10–40');
+const F101 = R.extract('PQR No.: PQR-SUB-01 Date: 01/07/2026 DNV-ST-F101 Appendix C. Process GMAW, pipe API 5L X65, wall 15.9 mm', 'PQR');
+ok(F101.std.value === 'DNV-ST-F101' && has(R.review('PQR', F101, {}), 'info', /DNV-RP-F118/), 'DNV-ST-F101: nhận tiêu chuẩn, nhắc AUT theo RP-F118');
+ok(R.extract('API 1104 PQR No.: P-11 X52', 'PQR').std.value === 'API 1104', 'Nhận tiêu chuẩn API 1104');
 console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`); process.exit(fail ? 1 : 0);

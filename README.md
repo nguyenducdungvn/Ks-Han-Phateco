@@ -1,6 +1,6 @@
 # Ks Hàn PHATECO – Trợ lý Kỹ sư hàn
 
-Ứng dụng web (chạy offline) giúp kỹ sư hàn: quản lý PQR, so khớp yêu cầu dự án với kho PQR theo ASME IX, lập preWPS/WPS có kiểm tra dải áp dụng và luồng duyệt, xuất Word/PDF, dự toán vật tư hàn, **xem xét tài liệu PQR/WPS/chứng chỉ thợ từ ảnh chụp, PDF, Word, Excel** (OCR chạy trong trình duyệt).
+Ứng dụng web (chạy offline) giúp kỹ sư hàn: quản lý PQR, so khớp yêu cầu dự án với kho PQR theo ASME IX, đăng kiểm tàu (DNV, ABS, NK, LR, BV, VR – nền IACS UR W28), API 1104 và DNV-ST-F101, lập preWPS/WPS có kiểm tra dải áp dụng và luồng duyệt, xuất Word/PDF, dự toán vật tư hàn, **xem xét tài liệu PQR/WPS/chứng chỉ thợ từ ảnh chụp, PDF, Word, Excel** (OCR chạy trong trình duyệt).
 
 **Bản mẫu:** https://cnh.phateco.vn/ (dữ liệu giả định; mỗi người xem có dữ liệu riêng trong trình duyệt của mình).
 

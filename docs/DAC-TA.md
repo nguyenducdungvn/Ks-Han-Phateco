@@ -171,6 +171,19 @@ Bảng theo mối, tổng theo loại vật liệu hàn (AWS class + đường k
 
 ---
 
+## 7A. Đăng kiểm tàu và đường ống (bổ sung 07/12/2026)
+Yêu cầu của anh Dũng: khách hàng đóng tàu làm theo DNV, ABS, NK, LR, BV, VR; đường ống theo API 1104; ống ngầm theo DNV F101/F118.
+
+| Tiêu chuẩn | Dùng cho | Ứng dụng kiểm | Nguồn đã xem |
+|---|---|---|---|
+| IACS UR W28 | Thép thân tàu, công trình biển. Nền chung của DNV, ABS, NK, LR, BV (thành viên IACS) | Chiều dày §5 Table 2; cấp thép §5.2.1; tư thế §5.4; nhiệt lượng §5.7; preheat/giữa lớp §5.8; vật liệu hàn §5.6; thử nghiệm §4.2.2 | IRS Classification Notes "Welding procedure qualification tests of steels for hull construction and marine structures", 7/2026 (dựa trên UR W28) |
+| Quy phạm từng đăng kiểm | DNV-RU-SHIP Pt.2 Ch.4; ABS Rules for Materials and Welding Part 2; ClassNK Part M; LR Rules for Materials; BV NR216 (01/2025); VR: QCVN 21:2015/BGTVT Phần 6 | Trường "Đăng kiểm"; khác đăng kiểm → cần đăng kiểm dự án chấp nhận | Trang/PDF chính thức của ABS, LR, BV; DNV, NK, VR: chưa mở được bản gốc |
+| API 1104 (22nd ed., 2021) | Đường ống dẫn | Nhắc bảng biến số cốt yếu; so quá trình, mác ống, preheat, PWHT | Trang thông báo API 1104 |
+| DNV-ST-F101 App.C | Ống ngầm biển | Như trên | — |
+| DNV-RP-F118 | AUT mối hàn vòng ống | Chỉ ghi chú: chứng nhận hệ thống siêu âm tự động, không phải quy trình hàn | Trang DNV-RP-F118 |
+
+Giả định GĐ-8: VR (không là thành viên IACS) tạm kiểm theo nền UR W28 – cần kỹ sư xác nhận với QCVN 21. Mọi quy tắc W-*, C-*, P-* ở trạng thái "Cần kỹ sư xác nhận".
+
 ## 8. Kỹ thuật triển khai
 
 - Ứng dụng web một trang, HTML/CSS/JavaScript thuần (không cần máy chủ), thư viện đóng gói sẵn trong thư mục để chạy offline: tạo .docx, đọc/ghi Excel.

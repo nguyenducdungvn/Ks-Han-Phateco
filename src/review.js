@@ -63,7 +63,10 @@
     if (type === 'WPS') { const m = first(t, /(?:Supporting\s*PQR|PQR\s*hỗ\s*trợ)[^\n:]*[:#]?\s*([A-Z0-9][\w\-\/\., ]*)/i); set('supportPqr', m && m[1].replace(/[ ,]+$/, ''), m && m[0]); }
     { const m = first(t, /\bRev(?:ision)?\.?\s*(?:No\.?)?\s*[:#]?\s*(\d{1,2}|[A-Z])\b/i); set('rev', m && m[1], m && m[0]); }
     { const m = first(t, /(?:Date|Ngày)[^\n\d]{0,25}((?:[0-3]?\d)[\/.\-](?:[01]?\d)[\/.\-](?:19|20)?\d\d|(?:19|20)\d\d[\/.\-][01]?\d[\/.\-][0-3]?\d)/i); set('date', m && m[1], m && m[0]); }
-    { const s = /ASME\s*(?:BPVC\s*)?(?:Sec(?:tion)?\.?\s*)?IX/i.test(t) ? 'ASME IX' : /AWS\s*D1\.1/i.test(t) ? 'AWS D1.1' : /ISO\s*9606/i.test(t) ? 'ISO 9606-1' : /ISO\s*15614/i.test(t) ? 'ISO 15614-1' : ''; set('std', s); }
+    { const s = /F\s*-?\s*101/i.test(t) ? 'DNV-ST-F101' : /API\s*(?:Std\.?\s*)?1104/i.test(t) ? 'API 1104' : /UR\s*W\s*28|\bIACS\b|\bDNV\b|\bABS\b|American Bureau|ClassNK|Nippon Kaiji|Lloyd'?s Register|Bureau Veritas|Đăng kiểm Việt Nam|\bVR\b|QCVN\s*21/i.test(t) ? 'IACS UR W28' : /ASME\s*(?:BPVC\s*)?(?:Sec(?:tion)?\.?\s*)?IX/i.test(t) ? 'ASME IX' : /AWS\s*D1\.1/i.test(t) ? 'AWS D1.1' : /ISO\s*9606/i.test(t) ? 'ISO 9606-1' : /ISO\s*15614/i.test(t) ? 'ISO 15614-1' : ''; set('std', s); }
+    { const socs = [['DNV', /\bDNV\b|Det Norske/i], ['ABS', /\bABS\b|American Bureau/i], ['NK', /ClassNK|Nippon Kaiji|\bNKK\b/i], ['LR', /Lloyd'?s Register|\bLRS?\b/], ['BV', /Bureau Veritas|\bBV\b/], ['VR', /Đăng kiểm Việt Nam|Vietnam Register|\bVR\b/]].filter(([, re]) => re.test(t)).map(([c]) => c); set('society', socs.join(', ')); }
+    { const g = uniq(all(t, /\b(?:Grade\s*)?([ABDEF]H(?:32|36|40)|[DEF](?:420|460|500|550|620|690)|X\s?(?:42|46|52|56|60|65|70|80))\b/g).map(m => m[1].replace(/\s/g, ''))); set('grade', g.join(', ')); }
+    { const hv = all(t, /HV\s*10[^\d\n]{0,25}(\d{3})|(\d{3})\s*HV\s*10/gi).map(m => +(m[1] || m[2])); set('hardness', hv.length ? Math.max(...hv) : ''); }
     set('processes', PROC_WORDS.filter(([, re]) => re.test(t)).map(([c]) => c).join(', '));
     const specs = uniq(all(t, /\b(S?A)[\s\-]?(36|53|105|106|179|192|240|283|285|312|333|335|516|537)\b(?:\s*(?:Gr(?:ade)?\.?|TP|Type)\s*([A-Z0-9]+))?/gi).map(m => `${m[1].toUpperCase()}-${m[2]}${m[3] ? (/^(TP|Type)/i.test(m[0].slice(m[0].indexOf(m[2]) + m[2].length).trim()) ? ' TP' : ' Gr.') + m[3].toUpperCase() : ''}`));
     set('specs', specs.join('; '));
@@ -122,12 +125,12 @@
 
   // ----- trường cần có theo loại -----
   const FIELDS = {
-    PQR: [['docNo', 'Số PQR', 'QW-483'], ['date', 'Ngày', 'QW-483'], ['wpsRef', 'WPS/pWPS', 'QW-483'], ['std', 'Tiêu chuẩn', ''], ['processes', 'Quá trình (QW-401)', 'QW-401'], ['specs', 'Mác vật liệu', 'QW-403'], ['pno', 'P-No.', 'QW-403.11'], ['gno', 'Group No.', 'QW-403.5'], ['T', 'Chiều dày mẫu T (mm)', 'QW-451.1'], ['t', 'Chiều dày đắp t (mm)', 'QW-404.30'],
+    PQR: [['docNo', 'Số PQR', 'QW-483'], ['date', 'Ngày', 'QW-483'], ['wpsRef', 'WPS/pWPS', 'QW-483'], ['std', 'Tiêu chuẩn', ''], ['society', 'Đăng kiểm chứng kiến', ''], ['grade', 'Cấp thép / mác ống', 'UR W28 §5.2'], ['hardness', 'Độ cứng HV10 lớn nhất', 'UR W28 §4.2.2'], ['processes', 'Quá trình (QW-401)', 'QW-401'], ['specs', 'Mác vật liệu', 'QW-403'], ['pno', 'P-No.', 'QW-403.11'], ['gno', 'Group No.', 'QW-403.5'], ['T', 'Chiều dày mẫu T (mm)', 'QW-451.1'], ['t', 'Chiều dày đắp t (mm)', 'QW-404.30'],
       ['fno', 'F-No.', 'QW-404.4'], ['ano', 'A-No.', 'QW-404.5'], ['sfa', 'SFA', 'QW-404.12'], ['aws', 'AWS class', 'QW-404.12'], ['positions', 'Vị trí hàn', 'QW-405'], ['uphill', 'Hàn đứng lên', 'QW-405.2'], ['preheat', 'Preheat (°C)', 'QW-406.1'], ['interpass', 'Giữa lớp (°C)', 'QW-406.3'], ['pwht', 'PWHT', 'QW-407.1'], ['gas', 'Khí bảo vệ', 'QW-408.2'], ['polarity', 'Dòng/cực', 'QW-409.4'],
       ['amps', 'Dòng điện (A)', 'QW-409'], ['volts', 'Điện áp (V)', 'QW-409'], ['heatInput', 'Nhiệt lượng (kJ/mm)', 'QW-409.1'], ['tensile', 'UTS các mẫu kéo (MPa)', 'QW-153'], ['fracture', 'Vị trí đứt', 'QW-153'], ['bendCount', 'Số mẫu uốn', 'QW-451.1'], ['bendTypes', 'Loại uốn', 'QW-160'], ['impact', 'Có thử va đập', 'QW-170'], ['result', 'Kết luận ghi trên tài liệu', ''], ['signature', 'Có ký xác nhận', 'QW-200.2']],
-    WPS: [['docNo', 'Số WPS', 'QW-482'], ['rev', 'Rev', ''], ['date', 'Ngày', ''], ['supportPqr', 'PQR hỗ trợ', 'QW-200.1'], ['std', 'Tiêu chuẩn', ''], ['processes', 'Quá trình', 'QW-401'], ['specs', 'Mác vật liệu', 'QW-403'], ['pno', 'P-No.', 'QW-403.11'], ['Tmin', 'T min (mm)', 'QW-451.1'], ['Tmax', 'T max (mm)', 'QW-451.1'], ['fno', 'F-No.', 'QW-404.4'], ['ano', 'A-No.', 'QW-404.5'], ['sfa', 'SFA', 'QW-404.12'], ['aws', 'AWS class', 'QW-404.12'],
+    WPS: [['docNo', 'Số WPS', 'QW-482'], ['rev', 'Rev', ''], ['date', 'Ngày', ''], ['supportPqr', 'PQR hỗ trợ', 'QW-200.1'], ['std', 'Tiêu chuẩn', ''], ['society', 'Đăng kiểm', ''], ['grade', 'Cấp thép / mác ống', ''], ['processes', 'Quá trình', 'QW-401'], ['specs', 'Mác vật liệu', 'QW-403'], ['pno', 'P-No.', 'QW-403.11'], ['Tmin', 'T min (mm)', 'QW-451.1'], ['Tmax', 'T max (mm)', 'QW-451.1'], ['fno', 'F-No.', 'QW-404.4'], ['ano', 'A-No.', 'QW-404.5'], ['sfa', 'SFA', 'QW-404.12'], ['aws', 'AWS class', 'QW-404.12'],
       ['positions', 'Vị trí', 'QW-405.1'], ['preheat', 'Preheat min (°C)', 'QW-406.1'], ['interpass', 'Giữa lớp max (°C)', 'QW-406.2'], ['pwht', 'PWHT', 'QW-407.1'], ['gas', 'Khí', 'QW-408'], ['polarity', 'Dòng/cực', 'QW-409.4'], ['amps', 'Dòng (A)', 'QW-409.8'], ['volts', 'Áp (V)', 'QW-409.8'], ['heatInput', 'Nhiệt lượng max', 'QW-409.1'], ['impact', 'Có yêu cầu va đập', ''], ['signature', 'Có ký duyệt', '']],
-    WPQ: [['docNo', 'Số chứng chỉ', 'QW-484'], ['welder', 'Họ tên thợ', 'QW-301.4'], ['welderId', 'Mã/stamp thợ', 'QW-301.4'], ['wpsRef', 'WPS áp dụng', 'QW-301.2'], ['date', 'Ngày thử', 'QW-322'], ['std', 'Tiêu chuẩn', ''], ['processes', 'Quá trình', 'QW-353'], ['pno', 'P-No.', 'QW-423'], ['fno', 'F-No.', 'QW-433'], ['T', 'Chiều dày mẫu (mm)', 'QW-452'], ['t', 'Chiều dày đắp t (mm)', 'QW-452.1(b)'], ['od', 'OD mẫu (mm)', 'QW-452.3'],
+    WPQ: [['docNo', 'Số chứng chỉ', 'QW-484'], ['welder', 'Họ tên thợ', 'QW-301.4'], ['welderId', 'Mã/stamp thợ', 'QW-301.4'], ['wpsRef', 'WPS áp dụng', 'QW-301.2'], ['date', 'Ngày thử', 'QW-322'], ['std', 'Tiêu chuẩn', ''], ['society', 'Đăng kiểm', ''], ['processes', 'Quá trình', 'QW-353'], ['pno', 'P-No.', 'QW-423'], ['fno', 'F-No.', 'QW-433'], ['T', 'Chiều dày mẫu (mm)', 'QW-452'], ['t', 'Chiều dày đắp t (mm)', 'QW-452.1(b)'], ['od', 'OD mẫu (mm)', 'QW-452.3'],
       ['positions', 'Tư thế thử', 'QW-461'], ['posQualified', 'Tư thế ghi được chứng nhận', 'QW-461.9'], ['uphill', 'Hàn đứng lên', 'QW-405.3'], ['exam', 'Phương pháp kiểm tra', 'QW-302'], ['result', 'Kết quả ghi', 'QW-304/QW-163'], ['signature', 'Có ký xác nhận', 'QW-301.4']]
   };
 
@@ -143,7 +146,44 @@
     const gasProc = procs.some(p => ['GTAW', 'GMAW', 'FCAW', 'PAW'].includes(p));
     if (!type) { add('error', 'Loại tài liệu', 'Không nhận ra là PQR, WPS hay chứng chỉ thợ. Hãy chọn loại.', null, ''); return summarize(out); }
 
-    if (type === 'PQR') {
+    const fmS = C.fam(v('std')); const special = fmS === 'IACS' || fmS === 'API' || fmS === 'F101';
+    if (type === 'PQR' && special) {
+      const pipe = fmS !== 'IACS'; const rid = fmS === 'IACS' ? 'W-TEST' : fmS === 'API' ? 'P-API' : 'P-F101';
+      need(['docNo', 'date', 'processes', 'grade', 'T', 'preheat', 'tensile', 'signature'], rid);
+      if (!pipe && !v('society')) add('warn', 'Đăng kiểm', 'Chưa thấy đăng kiểm chứng kiến (DNV, ABS, NK, LR, BV, VR) – WPQR đăng kiểm phải có xác nhận của đăng kiểm.', 'C-SOC');
+      if (gasProc && !v('gas')) add('error', 'Khí bảo vệ', `Quá trình ${procs.join('+')} cần ghi khí bảo vệ.`, rid);
+      if (!v('heatInput') && !pipe) add('warn', 'Nhiệt lượng', 'Chưa thấy nhiệt lượng – cần để xác định dải 0,75–1,25×.', 'W-HI');
+      const T = n('T');
+      if (!pipe) {
+        if (T !== null) { const rg = C.w28Range(T, false); if (rg) add('info', 'Dải chiều dày được chứng nhận', `T = ${T} mm → ${rg.min}–${rg.max} mm (nhiều lượt; hàn một lượt mỗi phía dải hẹp hơn).`, 'W-THK'); }
+        if (v('grade')) add('info', 'Cấp thép được chứng nhận', `${v('grade')}: cùng và thấp hơn cấp độ dai; cùng và tối đa hai mức bền thấp hơn (thép cường độ cao: một mức).`, 'W-GRADE');
+        if (!v('impact')) add('error', 'Thử va đập', 'WPQR thép thân tàu phải có thử va đập Charpy (tâm mối hàn, đường chảy, HAZ).', 'W-TEST');
+        const bc = n('bendCount'); if (bc !== null && bc < 4) add('error', 'Số mẫu uốn', `Đọc được ${bc} mẫu uốn; cần 4 mẫu.`, 'W-TEST');
+        if (T !== null && T >= 12 && v('bendTypes') && !/side/.test(v('bendTypes'))) add('error', 'Loại uốn', `T = ${T} mm ≥ 12 mm: cần uốn cạnh (side bend), tài liệu ghi ${v('bendTypes')}.`, 'W-TEST');
+        const hv = n('hardness'); if (hv === null) add('warn', 'Độ cứng', 'Chưa thấy kết quả độ cứng HV10 (bắt buộc với thép ReH ≥ 355 MPa).', 'W-TEST'); else if (hv > 350) add('error', 'Độ cứng', `HV10 lớn nhất ${hv} > 350 (giới hạn cho thép ReH ≤ 420 MPa) – kiểm tra cấp thép.`, 'W-TEST'); else add('ok', 'Độ cứng', `HV10 lớn nhất ${hv} ≤ 350.`, 'W-TEST');
+      } else {
+        add('info', 'Biến số cốt yếu', `${v('std')}: ứng dụng chưa có dải số – kỹ sư đối chiếu bảng biến số cốt yếu của tiêu chuẩn.`, rid);
+        if (fmS === 'F101') add('info', 'AUT', 'Kiểm tra siêu âm tự động mối hàn vòng theo DNV-RP-F118 (chứng nhận hệ thống AUT, không thay WPQ).', 'P-F101');
+      }
+      const tens = v('tensile').split(/[,; ]+/).map(toNum).filter(x => x !== null);
+      if (tens.length && tens.length < 2) add('error', 'Số mẫu kéo', `Đọc được ${tens.length} giá trị; cần ít nhất 2 mẫu kéo ngang.`, rid);
+      if (/không đạt|reject/i.test(v('result'))) add('error', 'Kết luận', 'Tài liệu có ghi "không đạt/reject/crack" – kiểm tra lại kết quả từng mẫu.', rid);
+      if (ctx.pqrs && v('docNo') && ctx.pqrs.some(p => p.pqrNo === v('docNo'))) add('info', 'Kho PQR', `PQR ${v('docNo')} đã có trong kho – đối chiếu số liệu với bản trong kho.`, null, '');
+    }
+    if (type === 'WPS' && special) {
+      need(['docNo', 'supportPqr', 'processes', 'grade', 'preheat', 'amps', 'volts'], fmS === 'IACS' ? 'W-THK' : fmS === 'API' ? 'P-API' : 'P-F101');
+      if (!v('positions')) add('warn', 'Vị trí', 'Chưa thấy vị trí hàn áp dụng.', fmS === 'IACS' ? 'W-POS' : null, '');
+      if (fmS === 'IACS' && !v('heatInput')) add('warn', 'Nhiệt lượng', 'WPS đăng kiểm cần giới hạn nhiệt lượng trong 0,75–1,25× giá trị WPQR.', 'W-HI');
+      if (!v('signature')) add('warn', 'Phê duyệt', 'Chưa thấy chữ ký/duyệt (và xác nhận của đăng kiểm nếu quy phạm yêu cầu).', null, '');
+      add('info', 'Đối chiếu WPQR', 'Đối chiếu dải chi tiết: nhập WPQR vào kho rồi lập WPS từ Yêu cầu dự án để ứng dụng kiểm theo tiêu chuẩn tương ứng.', null, '');
+    }
+    if (type === 'WPQ' && special) {
+      need(['welder', 'welderId', 'date', 'processes', 'positions', 'result', 'signature'], null);
+      add('info', 'Chứng chỉ thợ', fmS === 'IACS' ? 'Chứng chỉ thợ cho đăng kiểm tàu: kiểm theo IACS UR W32 / ISO 9606-1 và quy phạm đăng kiểm – ứng dụng chưa có bảng dải; kỹ sư xét.' : `Chứng chỉ thợ theo ${v('std')}: kỹ sư xét theo phần chứng nhận thợ của tiêu chuẩn.`, null, '');
+      if (/không đạt|reject/i.test(v('result'))) add('error', 'Kết quả', 'Có ghi "không đạt/reject" – không cấp chứng chỉ.', null, '');
+    }
+
+    if (type === 'PQR' && !special) {
       need(['docNo', 'date', 'processes', 'pno', 'T', 'fno', 'ano', 'preheat', 'pwht', 'tensile', 'bendCount', 'signature'], 'RV-483');
       if (gasProc && !v('gas')) add('error', 'Khí bảo vệ', `Quá trình ${procs.join('+')} cần ghi khí bảo vệ.`, 'RV-483', 'QW-408.2');
       if (!v('amps') || !v('volts')) add('warn', 'Đặc tính điện', 'Chưa thấy dòng/áp thực tế đã dùng.', 'RV-483', 'QW-409');
@@ -169,7 +209,7 @@
       if (ctx.pqrs && v('docNo') && ctx.pqrs.some(p => p.pqrNo === v('docNo'))) add('info', 'Kho PQR', `PQR ${v('docNo')} đã có trong kho – đối chiếu số liệu với bản trong kho.`, null, '');
     }
 
-    if (type === 'WPS') {
+    if (type === 'WPS' && !special) {
       need(['docNo', 'supportPqr', 'processes', 'pno', 'Tmin', 'Tmax', 'fno', 'ano', 'preheat', 'pwht', 'amps', 'volts'], 'RV-482');
       if (gasProc && !v('gas')) add('error', 'Khí bảo vệ', `Quá trình ${procs.join('+')} cần ghi khí.`, 'RV-482', 'QW-408.2');
       if (!v('positions')) add('warn', 'Vị trí', 'Chưa thấy vị trí hàn áp dụng.', 'RV-482', 'QW-405.1');
@@ -192,7 +232,7 @@
       }
     }
 
-    if (type === 'WPQ') {
+    if (type === 'WPQ' && !special) {
       need(['welder', 'welderId', 'wpsRef', 'date', 'processes', 'positions', 'exam', 'result', 'signature'], 'RV-484');
       if (/không đạt|reject/i.test(v('result'))) add('error', 'Kết quả', 'Có ghi "không đạt/reject" – không cấp chứng chỉ.', 'RV-484', 'QW-304');
       const tested = v('positions').toUpperCase().split(/[,; ]+/).filter(x => /^[1-6]G/.test(x)).map(x => x.slice(0, 2));
@@ -229,7 +269,7 @@
     const v = k => (F[k] && F[k].value !== undefined) ? String(F[k].value).trim() : '';
     const pn = v('pno').split(/[,; ]+/).filter(Boolean), gn = v('gno').split(/[,; ]+/).filter(Boolean), fn = v('fno').split(/[,; ]+/).filter(Boolean), an = v('ano').split(/[,; ]+/).filter(Boolean);
     const procs = v('processes').split(/[,;+ ]+/).filter(Boolean); const specs = v('specs').split(/;\s*/);
-    return { pqrNo: v('docNo'), rev: toNum(v('rev')) || 0, std: v('std') || 'ASME IX', date: v('date'), wpsRef: v('wpsRef'), bm1: { spec: specs[0] || '', pno: pn[0] || '', gno: gn[0] || '' }, bm2: { spec: specs[1] || specs[0] || '', pno: pn[1] || pn[0] || '', gno: gn[1] || gn[0] || '' },
+    return { pqrNo: v('docNo'), rev: toNum(v('rev')) || 0, std: v('std') || 'ASME IX', society: (v('society').split(/[,; ]+/)[0] || ''), grade: (v('grade').split(/[,; ]+/)[0] || ''), date: v('date'), wpsRef: v('wpsRef'), bm1: { spec: specs[0] || '', pno: pn[0] || '', gno: gn[0] || '' }, bm2: { spec: specs[1] || specs[0] || '', pno: pn[1] || pn[0] || '', gno: gn[1] || gn[0] || '' },
       T: toNum(v('T')) === null ? '' : toNum(v('T')), position: (v('positions').split(/[,; ]+/)[0] || ''), uphill: /^Có/.test(v('uphill')), preheat: toNum(v('preheat')) === null ? '' : toNum(v('preheat')), interpass: toNum(v('interpass')) === null ? '' : toNum(v('interpass')),
       pwht: v('pwht') === 'NONE' ? 'NONE' : '', impact: !!v('impact'), processes: procs.map((c, i) => ({ code: c, t: procs.length === 1 ? (toNum(v('t')) !== null ? toNum(v('t')) : (toNum(v('T')) === null ? '' : toNum(v('T')))) : '', fno: fn[i] || fn[0] || '', ano: an[i] || an[0] || '', aws: (v('aws').split(/[,; ]+/)[i] || ''), sfa: (v('sfa').split(/[,; ]+/)[i] || ''), gas: v('gas'), amps: v('amps'), volts: v('volts'), heatInput: toNum(v('heatInput')) === null ? '' : toNum(v('heatInput')) })),
       tests: [v('tensile') && 'UTS: ' + v('tensile') + ' MPa', v('bendCount') && 'Uốn: ' + v('bendCount') + ' mẫu ' + v('bendTypes'), v('result')].filter(Boolean).join('; ') };

@@ -41,7 +41,7 @@
     { Tfrom: 150, Tto: 1e9,  minT: 5,    maxT: '1.33T', tMax: '2t',  tMaxThick: '1.33T' }
   ];
 
-  const RULES = [
+  const RULES0 = [
     { id: 'R-THK', std: 'ASME IX', ed: '2023 (cần đối chiếu bản PHATECO dùng)', clause: 'QW-451.1, QW-403.8',
       cat: 'Cốt yếu', title: 'Dải chiều dày kim loại cơ bản T được chứng nhận',
       desc: 'Min/max T theo khoảng chiều dày mẫu PQR (bảng QW-451.1, quy đổi mm). Biên khoảng: T<1,5; 1,5–10; 10–19; 19–38; 38–150; >150 mm.', confirmed: false, data: QW451_1 },
@@ -84,6 +84,7 @@
       desc: 'Mỗi quá trình chỉ được đắp trong dải t của PQR chứng nhận quá trình đó.', confirmed: false }
   ];
 
+  const RULES = []; // = RULES0 + CLASS_RULES, gán sau khi khai báo
   // ---------------- Hệ số vật tư (có nguồn, cần xác nhận) ----------------
   const FACTORS = {
     density: { // g/cm3
@@ -134,7 +135,7 @@
   const pairKey = (a, b) => [String(a || '').trim(), String(b || '').trim()].sort().join('|');
 
   // ---------------- Trường bắt buộc (biến số cốt yếu) ----------------
-  function missingEssentials(pqr) {
+  function missingASME(pqr) {
     const miss = [];
     if (!pqr.pqrNo) miss.push('Số PQR');
     if (!pqr.bm1 || !pqr.bm1.pno) miss.push('P-No. vật liệu 1');
@@ -160,7 +161,7 @@
     return miss;
   }
 
-  function missingRequirement(req) {
+  function missingReqASME(req) {
     const miss = [];
     if (!req.bm1 || !req.bm1.pno) miss.push('P-No. vật liệu 1');
     if (!req.bm2 || !req.bm2.pno) miss.push('P-No. vật liệu 2');
@@ -175,18 +176,144 @@
     return miss;
   }
 
+  // ================= Đăng kiểm tàu (IACS UR W28) và đường ống (API 1104, DNV-ST-F101) =================
+  const STANDARDS = [
+    { id: 'ASME IX', fam: 'ASME', name: 'ASME BPVC Section IX', scope: 'Bình áp lực, nồi hơi, đường ống công nghệ (B31)', welder: 'ASME IX QW-300', confirmed: false },
+    { id: 'IACS UR W28', fam: 'IACS', name: 'IACS UR W28 – Welding procedure qualification tests of steels for hull construction and marine structures', scope: 'Kết cấu thân tàu, công trình biển – nền chung của DNV, ABS, NK, LR, BV (thành viên IACS); VR áp dụng qua QCVN 21', welder: 'IACS UR W32 (thợ hàn thép thân tàu) / ISO 9606-1', note: 'Bản Classification Notes IRS 7/2026 dựa trên UR W28: áp dụng cho thử nghiệm mới từ 01/01/2027. Đối chiếu bản UR W28 và quy phạm của đăng kiểm dự án đang hiệu lực.', link: 'https://www.irclass.org/media/8664/36-cn-weld-pro-quali-test-of-steel-for-hull-const-mar-struct_july-2026_new.pdf', confirmed: false },
+    { id: 'API 1104', fam: 'API', name: 'API Std 1104 – Welding of Pipelines and Related Facilities (22nd ed., 2021)', scope: 'Đường ống dẫn dầu khí trên bờ/ngoài khơi', welder: 'API 1104 – phần chứng nhận thợ hàn', link: 'https://www.api.org/products-and-services/standards/important-standards-announcements/1104', confirmed: false },
+    { id: 'DNV-ST-F101', fam: 'F101', name: 'DNV-ST-F101 Submarine pipeline systems – Appendix C (welding)', scope: 'Đường ống ngầm biển (subsea); kiểm tra AUT mối hàn vòng theo DNV-RP-F118', welder: 'DNV-ST-F101 App.C', note: 'DNV-RP-F118 là chuẩn chứng nhận hệ thống siêu âm tự động (AUT) cho mối hàn vòng ống, không phải chuẩn chứng nhận quy trình hàn.', link: 'https://www.dnv.com/energy/standards-guidelines/dnv-rp-f118-pipe-girth-weld-automated-ultrasonic-testing-system-qualification-and-project-specific-procedure-validation/', confirmed: false },
+    { id: 'AWS D1.1', fam: 'AWS', name: 'AWS D1.1 Structural Welding Code – Steel', scope: 'Kết cấu thép', welder: 'AWS D1.1 Clause 6', confirmed: false },
+    { id: 'ISO 15614-1', fam: 'ISO', name: 'ISO 15614-1 / ISO 9606-1', scope: 'Kết cấu, thiết bị theo EN/ISO', welder: 'ISO 9606-1', confirmed: false }
+  ];
+  const SOCIETIES = [
+    { code: 'DNV', name: 'DNV', doc: 'DNV Rules for Ships (DNV-RU-SHIP) Pt.2 Ch.4 – Fabrication and testing' },
+    { code: 'ABS', name: 'American Bureau of Shipping', doc: 'ABS Rules for Materials and Welding, Part 2', link: 'https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/generic/generics-2024/00-part-2-jul24.pdf' },
+    { code: 'NK', name: 'ClassNK', doc: 'ClassNK Rules for the Survey and Construction of Steel Ships, Part M (Welding)' },
+    { code: 'LR', name: "Lloyd's Register", doc: 'LR Rules for the Manufacture, Testing and Certification of Materials (Welding qualifications)', link: 'https://www.lr.org/en-in/rules-for-the-manufacture-testing-and-certification-of-materials/' },
+    { code: 'BV', name: 'Bureau Veritas', doc: 'BV NR216 Rules on Materials and Welding for the Classification of Marine Units (01/2025)', link: 'https://rulesexplorer-docs.bureauveritas.com/documents/nr216/jan2025/216NR_2025-01.pdf' },
+    { code: 'VR', name: 'Đăng kiểm Việt Nam', doc: 'QCVN 21:2015/BGTVT Phần 6 – Hàn (và các sửa đổi)' }
+  ];
+  const fam = s => { s = String(s || ''); return /W28|IACS|DNV-RU|ĐK|đăng kiểm/i.test(s) ? 'IACS' : /F101/i.test(s) ? 'F101' : /API/i.test(s) ? 'API' : /AWS/i.test(s) ? 'AWS' : /ISO/i.test(s) ? 'ISO' : 'ASME'; };
+  const CLASS_RULES = [
+    { id: 'C-STD', std: 'Hợp đồng/Spec', ed: '', clause: 'Tiêu chuẩn áp dụng của dự án', cat: 'Chung', title: 'PQR/WPQR phải theo đúng tiêu chuẩn dự án', desc: 'PQR lập theo tiêu chuẩn khác (ví dụ ASME IX cho dự án đăng kiểm tàu) không tự động dùng được; cần đăng kiểm/khách hàng chấp nhận bằng văn bản.', confirmed: false },
+    { id: 'C-SOC', std: 'Đăng kiểm', ed: '', clause: 'Quy phạm của đăng kiểm dự án', cat: 'IACS', title: 'WPQR do đăng kiểm của dự án chứng kiến/chấp nhận', desc: 'WPQR chứng kiến bởi đăng kiểm khác phải được đăng kiểm của dự án xem xét chấp nhận.', confirmed: false },
+    { id: 'W-THK', std: 'IACS UR W28', ed: '(theo IRS CN 7/2026)', clause: '§5 Table 2', cat: 'IACS', title: 'Dải chiều dày (giáp mối, T)', desc: 'Nhiều lượt: 3<t≤12: 3–2t; 12<t≤100: 0,5t–2t; t>100: 50–2t. Một lượt: 3<t≤12: 0,5t(≥3)–1,3t; 12<t≤40: 0,5t–1,1t; 40<t≤100: 0,7t–1,1t.', confirmed: false },
+    { id: 'W-GRADE', std: 'IACS UR W28', ed: '', clause: '§5.2.1, §5.2.3', cat: 'IACS', title: 'Cấp thép được chứng nhận', desc: 'Thép thường/cường độ cao hơn: cùng và thấp hơn cấp độ dai (A<B<D<E<F), cùng và hai mức bền thấp hơn. Thép cường độ cao (≥420): cùng và một mức bền thấp hơn.', confirmed: false },
+    { id: 'W-POS', std: 'IACS UR W28', ed: '', clause: '§5.4', cat: 'IACS', title: 'Tư thế hàn', desc: 'Chỉ chứng nhận tư thế đã thử; PC (2G) chứng nhận cả PA (1G) nếu nhiệt lượng trong dải §5.7.', confirmed: false },
+    { id: 'W-HI', std: 'IACS UR W28', ed: '', clause: '§5.7', cat: 'IACS', title: 'Nhiệt lượng', desc: 'Thép thường/cao hơn: 0,75–1,25 × nhiệt lượng thử, tối đa 55 kJ/cm (5,5 kJ/mm).', confirmed: false },
+    { id: 'W-PRE', std: 'IACS UR W28', ed: '', clause: '§5.8', cat: 'IACS', title: 'Preheat và giữa lớp', desc: 'Preheat tối thiểu không thấp hơn khi thử; nhiệt độ giữa lớp tối đa không cao hơn khi thử.', confirmed: false },
+    { id: 'W-CONS', std: 'IACS UR W28', ed: '', clause: '§5.6', cat: 'IACS', title: 'Vật liệu hàn', desc: 'Đổi tên thương mại chỉ khi nhiệt lượng ≤ 50 kJ/cm, cùng dấu cấp phê duyệt, hydro bằng/thấp hơn, cùng hậu tố.', confirmed: false },
+    { id: 'W-TEST', std: 'IACS UR W28', ed: '', clause: '§4.2.2', cat: 'IACS', title: 'Thử nghiệm mẫu giáp mối', desc: 'VT 100%, kiểm tra nứt bề mặt 100%, RT/UT 100%; 2 kéo ngang; 4 uốn (uốn cạnh khi t ≥ 12 mm); va đập Charpy (tâm mối hàn, đường chảy, HAZ +2 mm); 1 macro; độ cứng khi ReH ≥ 355 (HV10 ≤ 350 với ReH ≤ 420).', confirmed: false },
+    { id: 'P-API', std: 'API 1104', ed: '22nd ed. 2021', clause: 'Biến số cốt yếu của quy trình', cat: 'Đường ống', title: 'Biến số cốt yếu API 1104', desc: 'Quá trình, nhóm vật liệu ống, thiết kế mối nối, tư thế, chiều dày thành, vật liệu hàn, đặc tính điện, thời gian giữa các lượt, hướng hàn, khí/thuốc, tốc độ hàn, preheat, PWHT. Ứng dụng chỉ đối chiếu được một phần – kỹ sư xét đủ bảng.', confirmed: false },
+    { id: 'P-F101', std: 'DNV-ST-F101', ed: '', clause: 'Appendix C', cat: 'Đường ống ngầm', title: 'Chứng nhận quy trình hàn ống ngầm', desc: 'Theo App.C (biến số cốt yếu, thử cơ tính, CTOD/ECA khi yêu cầu). AUT mối hàn vòng: DNV-RP-F118.', confirmed: false }
+  ];
+  // Cấp thép đóng tàu: A, B, D, E, AH32, DH36, EH40, FH36, D420…
+  function parseGrade(g) {
+    const m = String(g || '').toUpperCase().replace(/\s|GRADE|GR\.?/g, '').match(/^([ABDEF])H?(\d{2,3})?$/); if (!m) return null;
+    const tough = 'ABDEF'.indexOf(m[1]); const s = m[2] ? +m[2] : 0;
+    const NORMAL = [0, 32, 36, 40], HIGH = [420, 460, 500, 550, 620, 690, 890, 960];
+    if (NORMAL.includes(s)) return { tough, group: 'N', lvl: NORMAL.indexOf(s), txt: m[0] };
+    if (HIGH.includes(s)) return { tough, group: 'H', lvl: HIGH.indexOf(s), s, txt: m[0] };
+    return null;
+  }
+  function gradeCovers(pqrGrade, reqGrade) {
+    const p = parseGrade(pqrGrade), r = parseGrade(reqGrade); if (!p || !r) return null;
+    if (r.tough > p.tough) return false;
+    if (p.group === 'N' && r.group === 'N') return r.lvl <= p.lvl && p.lvl - r.lvl <= 2;
+    if (p.group === 'H' && r.group === 'H') { if (p.s === 890) return r.s === 890; if (p.s === 960) return r.s === 960 || r.s === 890; return r.lvl <= p.lvl && p.lvl - r.lvl <= 1; }
+    return false;
+  }
+  function w28Range(t, single) {
+    t = num(t); if (t === null || t <= 3) return null;
+    let min, max;
+    if (single) { if (t <= 12) { min = Math.max(3, 0.5 * t); max = 1.3 * t; } else if (t <= 40) { min = 0.5 * t; max = 1.1 * t; } else if (t <= 100) { min = 0.7 * t; max = 1.1 * t; } else return null; }
+    else { if (t <= 12) { min = 3; max = 2 * t; } else if (t <= 100) { min = 0.5 * t; max = 2 * t; } else { min = 50; max = 2 * t; } }
+    return { min: round(min), max: round(max), clauses: ['IACS UR W28 §5 Table 2'] };
+  }
+  function qualifiedRange(pqr) { return fam(pqr.std) === 'IACS' ? w28Range(pqr.T, pqr.singleRun) : (['ASME', 'AWS', 'ISO'].includes(fam(pqr.std)) ? thicknessRange(pqr.T, pqr.impact) : null); }
+  const G = s => { const map = { PA: '1G', PC: '2G', PF: '3G', PG: '3G', PE: '4G' }; return (String(s || '').toUpperCase().match(/\b([1-6]G|P[A-G])\b/g) || []).map(x => map[x] || x); };
+
+  function missingClass(pqr, isReq) {
+    const miss = [];
+    if (!isReq && !pqr.pqrNo) miss.push('Số WPQR/PQR');
+    if (!pqr.grade) miss.push('Cấp thép (Grade, ví dụ AH36)');
+    if (num(pqr.T) === null) miss.push('Chiều dày T');
+    if (!pqr.processes || !pqr.processes.length) miss.push('Quá trình hàn');
+    if (num(pqr.preheat) === null) miss.push('Preheat (§5.8)');
+    if (!pqr.position) miss.push('Tư thế hàn (§5.4)');
+    if (!isReq) { if (!pqr.society) miss.push('Đăng kiểm chứng kiến'); if (!pqr.impact) miss.push('Thử va đập (bắt buộc theo §4.2.2.5)'); (pqr.processes || []).forEach((p, i) => { if (!p.aws) miss.push(`Quá trình ${i + 1}: vật liệu hàn (cấp phê duyệt)`); if (num(p.heatInput) === null) miss.push(`Quá trình ${i + 1}: nhiệt lượng (§5.7)`); }); }
+    return miss;
+  }
+  function missingPipe(pqr, isReq) {
+    const miss = [];
+    if (!isReq && !pqr.pqrNo) miss.push('Số PQR');
+    if (!pqr.grade) miss.push('Mác ống (ví dụ API 5L X52)');
+    if (num(pqr.T) === null) miss.push('Chiều dày thành ống');
+    if (num(pqr.od) === null) miss.push('Đường kính ngoài');
+    if (!pqr.processes || !pqr.processes.length) miss.push('Quá trình hàn');
+    if (num(pqr.preheat) === null) miss.push('Preheat');
+    return miss;
+  }
+
+  function checkClass(req, pqr, rules, opts, rows, add) {
+    const rT = num(req.T), rg = w28Range(pqr.T, pqr.singleRun);
+    if (rT !== null && rg) { const ok = rT >= rg.min - 1e-9 && rT <= rg.max + 1e-9; add('W-THK', 'Chiều dày T (mm)', rT, `${pqr.T}${pqr.singleRun ? ' (1 lượt)' : ''} → dải ${rg.min}–${rg.max}`, ok ? 'pass' : 'fail', ok ? '' : (rT > rg.max ? 'Vượt dải chiều dày tối đa' : 'Nhỏ hơn chiều dày tối thiểu')); }
+    else if (rT !== null) add('W-THK', 'Chiều dày T (mm)', rT, pqr.T, 'missing', 'Ngoài bảng §5 Table 2 – kỹ sư xét');
+    if (req.grade && pqr.grade) { const c = gradeCovers(pqr.grade, req.grade); add('W-GRADE', 'Cấp thép', req.grade, pqr.grade, c === null ? 'missing' : c ? 'pass' : 'fail', c === null ? 'Không nhận dạng được cấp thép' : c ? '' : 'Cấp thép vượt phạm vi chứng nhận'); }
+    if (req.society) add('C-SOC', 'Đăng kiểm', req.society, pqr.society || '—', !pqr.society ? 'missing' : pqr.society === req.society ? 'pass' : 'missing', !pqr.society ? 'PQR chưa ghi đăng kiểm chứng kiến' : pqr.society === req.society ? '' : `Cần ${req.society} xem xét chấp nhận WPQR do ${pqr.society} chứng kiến`);
+    const rp = G(req.position), pp = G(pqr.position);
+    if (rp.length && pp.length) { const cov = new Set(pp); if (pp.includes('2G')) cov.add('1G'); const out = rp.filter(x => !cov.has(x)); add('W-POS', 'Tư thế hàn', rp.join(', '), pp.join(', '), out.length ? 'fail' : 'pass', out.length ? 'Tư thế chưa được chứng nhận: ' + out.join(', ') : ''); }
+    (req.processes || []).forEach(rq => {
+      const pq = (pqr.processes || []).find(x => x.code === rq.code); const lbl = `[${rq.code}] `;
+      if (!pq) { add('R-PROC', lbl + 'Quá trình hàn', rq.code, (pqr.processes || []).map(x => x.code).join(', ') || '—', 'fail', 'PQR không có quá trình này'); return; }
+      add('R-PROC', lbl + 'Quá trình hàn', rq.code, pq.code, 'pass');
+      if (rq.aws && pq.aws) { const same = norm(rq.aws) === norm(pq.aws); add('W-CONS', lbl + 'Vật liệu hàn', rq.aws, pq.aws, same ? 'pass' : 'missing', same ? '' : 'Khác vật liệu hàn – chỉ được đổi khi đủ điều kiện §5.6'); }
+      const ph = num(pq.heatInput), rh = num(rq.heatInput);
+      if (ph !== null) { const lo = round(ph * 0.75), hi = round(Math.min(ph * 1.25, 5.5));
+        if (rh === null) { if (opts.mode === 'wps') add('W-HI', lbl + 'Nhiệt lượng (kJ/mm)', '—', `${lo}–${hi}`, 'missing', 'WPS phải giới hạn nhiệt lượng trong dải'); }
+        else add('W-HI', lbl + 'Nhiệt lượng (kJ/mm)', rh, `${lo}–${hi}`, rh >= lo - 1e-9 && rh <= hi + 1e-9 ? 'pass' : 'fail', rh >= lo - 1e-9 && rh <= hi + 1e-9 ? '' : 'Ngoài dải nhiệt lượng'); }
+    });
+    const rpre = num(req.preheat), ppre = num(pqr.preheat);
+    if (rpre !== null && ppre !== null) add('W-PRE', 'Preheat tối thiểu (°C)', rpre, '≥ ' + ppre, rpre >= ppre ? 'pass' : 'fail', rpre >= ppre ? '' : 'Thấp hơn preheat khi thử');
+    const rip = num(req.interpass), pip = num(pqr.interpass);
+    if (rip !== null && pip !== null) add('W-PRE', 'Giữa lớp tối đa (°C)', rip, '≤ ' + pip, rip <= pip ? 'pass' : 'fail', rip <= pip ? '' : 'Cao hơn nhiệt độ giữa lớp khi thử');
+    if (req.pwht && pqr.pwht) add('R-PWHT', 'Điều kiện PWHT', pwhtName(req.pwht), pwhtName(pqr.pwht), req.pwht === pqr.pwht ? 'pass' : 'fail', req.pwht === pqr.pwht ? '' : 'Khác điều kiện PWHT');
+    if (!pqr.impact) add('W-TEST', 'Thử va đập Charpy', 'Bắt buộc', 'Không', 'fail', 'WPQR không có thử va đập');
+  }
+  function checkPipe(req, pqr, rules, opts, rows, add) {
+    const rid = fam(req.std) === 'F101' ? 'P-F101' : 'P-API';
+    (req.processes || []).forEach(rq => { const pq = (pqr.processes || []).find(x => x.code === rq.code); add('R-PROC', `[${rq.code}] Quá trình hàn`, rq.code, pq ? pq.code : (pqr.processes || []).map(x => x.code).join(', '), pq ? 'pass' : 'fail', pq ? '' : 'PQR không có quá trình này'); });
+    if (req.grade && pqr.grade) { const same = norm(req.grade) === norm(pqr.grade); add(rid, 'Mác vật liệu ống', req.grade, pqr.grade, same ? 'pass' : 'missing', same ? '' : 'Khác mác – kỹ sư xét theo nhóm vật liệu của tiêu chuẩn'); }
+    const rpre = num(req.preheat), ppre = num(pqr.preheat);
+    if (rpre !== null && ppre !== null) add(rid, 'Preheat tối thiểu (°C)', rpre, '≥ ' + ppre, rpre >= ppre ? 'pass' : 'fail', rpre >= ppre ? '' : 'Giảm preheat dưới mức đã chứng nhận');
+    if (req.pwht && pqr.pwht) add(rid, 'PWHT', pwhtName(req.pwht), pwhtName(pqr.pwht), req.pwht === pqr.pwht ? 'pass' : 'fail', req.pwht === pqr.pwht ? '' : 'Khác điều kiện PWHT');
+    add(rid, 'Chiều dày thành, đường kính, mối nối, tư thế, đặc tính điện, thời gian giữa lượt, hướng hàn, tốc độ', `T ${req.T ?? '—'}, OD ${req.od ?? '—'}`, `T ${pqr.T ?? '—'}, OD ${pqr.od ?? '—'}`, 'missing', 'Kỹ sư đối chiếu với bảng biến số cốt yếu của tiêu chuẩn (ứng dụng chưa có dải số)');
+  }
+
+  function missingEssentials(pqr) { const f = fam(pqr.std); return f === 'IACS' ? missingClass(pqr, false) : (f === 'API' || f === 'F101') ? missingPipe(pqr, false) : missingASME(pqr); }
+  function missingRequirement(req) { const f = fam(req.std); return f === 'IACS' ? missingClass(req, true) : (f === 'API' || f === 'F101') ? missingPipe(req, true) : missingReqASME(req); }
   function ruleOf(id, rules) { return (rules || RULES).find(r => r.id === id) || {}; }
 
   // ---------------- So khớp 1 PQR với 1 yêu cầu ----------------
   // Kết quả mỗi dòng: {rule, clause, item, req, pqr, status: 'pass'|'fail'|'missing', confirm:bool, note}
-  function checkPQR(req, pqr, rules) {
-    rules = rules || RULES;
+  function checkPQR(req, pqr, rules, opts) {
+    rules = rules || RULES; opts = opts || {};
     const rows = [];
     const add = (rid, item, rv, pv, status, note) => {
       const r = ruleOf(rid, rules);
-      rows.push({ rule: rid, clause: r.clause, item, req: rv, pqr: pv, status, confirm: !r.confirmed, note: note || '' });
+      rows.push({ rule: rid, std: r.std || 'ASME IX', clause: r.clause, item, req: rv, pqr: pv, status, confirm: !r.confirmed, note: note || '' });
     };
     const impact = !!req.impact;
+    const fr = fam(req.std), fp = fam(pqr.std);
+    if (fr !== fp) add('C-STD', 'Tiêu chuẩn của PQR', req.std || 'ASME IX', pqr.std || 'ASME IX', 'fail', 'PQR theo tiêu chuẩn khác dự án');
+    if (fr === 'IACS' || fr === 'API' || fr === 'F101') {
+      missingEssentials(pqr).forEach(m => add('C-STD', 'PQR thiếu: ' + m, '', '—', 'missing', 'Thiếu biến số cần cho tiêu chuẩn ' + (pqr.std || '')));
+      missingRequirement(req).forEach(m => add('C-STD', 'Yêu cầu thiếu: ' + m, '—', '', 'missing', 'Bổ sung yêu cầu dự án'));
+      if (fr === 'IACS') checkClass(req, pqr, rules, opts, rows, add); else checkPipe(req, pqr, rules, opts, rows, add);
+      const summary = rows.some(r => r.status === 'fail') ? 'fail' : rows.some(r => r.status === 'missing') ? 'missing' : 'pass';
+      return { summary, rows, needsConfirm: rows.some(r => r.confirm) };
+    }
+    if (fr === 'AWS' || fr === 'ISO') add('C-STD', 'Bộ quy tắc', req.std, 'tạm dùng quy tắc ASME IX', 'missing', 'Chưa có bộ quy tắc riêng cho ' + req.std + ' – kỹ sư xét');
 
     // Thiếu dữ liệu cốt yếu ở PQR
     const pm = missingEssentials(pqr);
@@ -287,7 +414,7 @@
       if (num(wp.t) === null && (wps.processes || []).length === 1) wp = { ...wp, t: wps.T };
       sub.processes = [wp];
       let best = null;
-      supp.forEach(p => { if (!(p.processes || []).some(x => x.code === wp.code)) return; const r = checkPQR(sub, p, rules); if (!best || rank(r) < rank(best.r)) best = { p, r }; });
+      supp.forEach(p => { if (!(p.processes || []).some(x => x.code === wp.code)) return; const r = checkPQR(sub, p, rules, { mode: 'wps' }); if (!best || rank(r) < rank(best.r)) best = { p, r }; });
       if (!best) out.push({ rule: 'R-PROC', clause: 'QW-200.4', item: `[${wp.code}] Quá trình hàn`, req: wp.code, pqr: '—', status: 'fail', confirm: !ruleOf('R-PROC', rules).confirmed, note: 'Không PQR hỗ trợ nào có quá trình này' });
       else best.r.rows.filter(r => !/^Yêu cầu thiếu/.test(r.item)).forEach(r => out.push({ ...r, item: r.item + ` (PQR ${best.p.pqrNo})` }));
     });
@@ -358,7 +485,8 @@
     return { lines, totals: Object.values(totals), contingency: cont };
   }
 
-  const api = { PROCESSES, PWHT_CLASSES, POSITIONS, QW451_1, RULES, FACTORS, JOINTS,
+  RULES.push(...RULES0, ...CLASS_RULES);
+  const api = { STANDARDS, SOCIETIES, fam, parseGrade, gradeCovers, w28Range, qualifiedRange, PROCESSES, PWHT_CLASSES, POSITIONS, QW451_1, RULES, FACTORS, JOINTS,
     thicknessRange, depositMax, missingEssentials, missingRequirement, checkPQR, checkWPS, matchAll,
     grooveArea, calcJoint, calcBOM, pwhtName, round, num };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KSCore = api;

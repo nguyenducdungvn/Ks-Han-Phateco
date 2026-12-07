@@ -22,6 +22,7 @@ Bản mẫu: https://nguyenducdungvn.github.io/ks-han-phateco/ (dự kiến gắ
 | Bảng quy tắc ASME IX (15 quy tắc) + bảng QW-451.1 + hệ số vật tư, có nguồn và nút "Đã xác nhận" cho người duyệt | Quy tắc & hệ số |
 | Sao lưu/khôi phục JSON, nhắc sao lưu, xoá dữ liệu | Cài đặt |
 | **Xem xét tài liệu**: thả/chụp ảnh, PDF (có chữ hoặc scan), Word .docx, Excel → đọc chữ trong trình duyệt (Tesseract OCR vie+eng, pdf.js, SheetJS đóng gói trong `lib/`), tự nhận diện PQR/WPS/WPQ, trích thông số, **người dùng kiểm tra từng số**, rồi nhận xét Lỗi/Cảnh báo/Phù hợp/Thông tin kèm điều khoản; lưu kết quả, xuất báo cáo Word, tạo PQR nháp từ tài liệu | Xem xét tài liệu |
+| **Đăng kiểm tàu và đường ống** (7/12/2026): chọn tiêu chuẩn IACS UR W28 (nền chung DNV, ABS, NK, LR, BV; VR qua QCVN 21), API 1104, DNV-ST-F101; trường đăng kiểm, cấp thép (AH36…FH40, D420…), hàn một lượt. Kiểm dải theo UR W28: chiều dày §5 Table 2, cấp thép §5.2.1, tư thế §5.4, nhiệt lượng 0,75–1,25× §5.7, preheat/giữa lớp §5.8, vật liệu hàn §5.6, thử nghiệm §4.2.2 (uốn cạnh khi t ≥ 12, Charpy, HV10 ≤ 350). PQR khác tiêu chuẩn dự án → không đạt; khác đăng kiểm → cần đăng kiểm dự án chấp nhận. API 1104/F101: chỉ nhắc bảng biến số cốt yếu (chưa có dải số). Xem xét tài liệu nhận ra WPQR đăng kiểm/ống | Mọi trang; Quy tắc & hệ số có danh mục tiêu chuẩn |
 
 ## 3. Việc anh Dũng / kỹ sư PHATECO cần làm trước khi dùng thật
 1. **Đối chiếu bảng quy tắc** (trang Quy tắc & hệ số) với bản ASME IX PHATECO đang dùng, tích "Đã xác nhận" từng dòng. Đến khi đó mọi kết quả mang nhãn vàng "Cần kỹ sư xác nhận".
@@ -29,13 +30,16 @@ Bản mẫu: https://nguyenducdungvn.github.io/ks-han-phateco/ (dự kiến gắ
 3. Xác nhận/sửa giả định GĐ-1…GĐ-7 trong `docs/DAC-TA.md`.
 4. Gửi mẫu PQR/WPS/WPQ PHATECO (nếu có) để thay mẫu xuất tạm.
 5. Gửi danh sách PQR thật (Excel) để nhập qua tệp mẫu CSV.
+6. **Đăng kiểm/đường ống**: đối chiếu quy tắc W-*, C-*, P-* với bản UR W28 hiện hành và quy phạm từng đăng kiểm (DNV-RU-SHIP Pt.2 Ch.4, ABS Part 2, ClassNK Part M, LR Materials Rules, BV NR216, QCVN 21 Phần 6). Bộ quy tắc trong ứng dụng lấy từ Classification Notes của IRS (7/2026, dựa trên UR W28, áp dụng thử nghiệm mới từ 01/01/2027) – yêu cầu riêng của từng đăng kiểm có thể khác. API 1104 (22nd ed.) và DNV-ST-F101 App.C cần bộ dải số khi có bản tiêu chuẩn. DNV-RP-F118 là chuẩn chứng nhận hệ thống AUT cho mối hàn vòng, không phải chuẩn quy trình hàn.
 
 ## 4. Kết quả kiểm tra (Agent kiểm tra)
 - Kiểm thử tự động lõi: `node tests/core.test.js` (36 ca) và `node tests/io.test.js` (8 ca) – **44/44 đạt**.
 - Kiểm tra giao diện bằng trình duyệt thật (Playwright, `tests/e2e/qa*.js`, đường dẫn trong script trỏ tới môi trường dựng, cần sửa nếu chạy lại): lần 1 đạt 12/13 tiêu chí, trả lại NT-12 (vỡ khung 360 px ở form PQR) và 8 lỗi khác (lưu sửa không quay về trang xem, lọc chiều dày dấu phẩy, quyền rút/duyệt, bộ nhớ đệm offline không cập nhật, WPS thiếu dải chiều dày và chức danh người lập trên bản in, số dòng CSV khi ô nhiều dòng, nhãn "fail" tiếng Anh, thiếu nhãn xác nhận ở vài bảng). **Đã sửa hết, chạy lại: 13/13 đạt, không lỗi console.**
 - NT-9 đối chiếu tệp SoloWeld 136: tiết diện rãnh 227,1 mm², kim loại đắp 1,993 kg/m – khớp.
 
-Xem xét tài liệu: `node tests/review.test.js` (23 ca). Chạy thử trình duyệt: ảnh PQR đọc OCR ~5 giây, trích đúng các thông số và bắt lỗi UTS 470 < 485 MPa, thiếu uốn cạnh khi T ≥ 19 mm; PDF chứng chỉ thợ và Word WPS đọc đúng, WPS vượt dải PQR-MAU-001 bị báo lỗi.
+Đăng kiểm/đường ống (7/12): core 55 ca, io 8 ca, review 31 ca – **94/94 đạt**; kiểm tra giao diện: dự án tàu mẫu DNV/AH36 → PQR-MAU-006 đạt, lập preWPS hiển thị điều khoản UR W28, không lỗi console, không tràn khung 360 px.
+
+Xem xét tài liệu: `node tests/review.test.js` (23 ca ban đầu). Chạy thử trình duyệt: ảnh PQR đọc OCR ~5 giây, trích đúng các thông số và bắt lỗi UTS 470 < 485 MPa, thiếu uốn cạnh khi T ≥ 19 mm; PDF chứng chỉ thợ và Word WPS đọc đúng, WPS vượt dải PQR-MAU-001 bị báo lỗi.
 
 Quy tắc xem xét mới (RV-483, RV-482, RV-484, RV-TEN, RV-BEND, RV-UTS, RV-POS, RV-WT, RV-OD, RV-CONT) hiển thị ở trang Quy tắc, chưa xác nhận.
 
@@ -45,6 +49,7 @@ Quy tắc xem xét mới (RV-483, RV-482, RV-484, RV-TEN, RV-BEND, RV-UTS, RV-PO
 - Bản offline: PIN chỉ để ghi tên, **không phải bảo mật**; ai dùng máy cũng chọn được người duyệt. Cần máy chủ + đăng nhập (Supabase) nếu dùng chung, ký chính thức.
 - Mỗi máy một kho dữ liệu riêng; trao đổi bằng tệp sao lưu JSON.
 - Quy tắc mới có ASME IX ở mức biến số cốt yếu chính; chưa có: QW-403.10 (GMAW ngắn mạch), QW-424 mở rộng, biến số thợ hàn, AWS D1.1, ISO 15614-1.
+- Đăng kiểm: mới có UR W28 cho thép thân tàu giáp mối (chưa có mối góc T, thép không gỉ/nhôm, hàn một phía có lót, chứng chỉ thợ UR W32/ISO 9606). API 1104 và DNV-ST-F101 chỉ có danh sách nhắc, chưa có dải số.
 - Xuất Excel là CSV (Excel mở được); chưa xuất .xlsx có định dạng.
 - Không tính chế độ hàn (dòng/áp/số đường) – theo GĐ-7.
 
