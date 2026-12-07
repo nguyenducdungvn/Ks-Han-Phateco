@@ -79,7 +79,12 @@ let FW = R.extract(W_TXT, 'PQR');
 ok(FW.std.value === 'IACS UR W28', 'Nhận tiêu chuẩn IACS UR W28 (có ' + FW.std.value + ')');
 ok(FW.society.value === 'DNV' && FW.grade.value === 'EH36', 'Đọc đăng kiểm DNV và cấp thép EH36');
 let rw = R.review('PQR', FW, {});
-ok(has(rw, 'error', /uốn cạnh/), 'T=20 ≥ 12 mà uốn mặt/chân → lỗi (W28 cần uốn cạnh)');
+ok(!has(rw, 'error', /uốn cạnh/) && has(rw, 'info', /4 uốn cạnh/), 'T=20 ≥ 12 uốn mặt/chân → hợp lệ, chỉ nhắc được thay bằng uốn cạnh (W28 §4.2.2.4)');
+{ const FA = R.extract(W_TXT.replace('EH36 to Grade EH36', 'AH32 to Grade AH32').replace('HV10 max 362', ''), 'PQR'); ok(!has(R.review('PQR', FA, {}), 'warn', /Độ cứng/), 'AH32 (ReH 315 < 355) → không bắt buộc độ cứng'); }
+{ const FH = R.extract(W_TXT.replace('EH36 to Grade EH36', 'EH460 to Grade EH460').replace('HV10 max 362', 'HV10 max 400'), 'PQR'); const rh = R.review('PQR', FH, {}); ok(has(rh, 'ok', /400 ≤ 420/), 'EH460: HV10 400 ≤ 420 → đạt (W28 §4.2.2.7)'); }
+{ const fw = (pos, q) => { const F = R.extract(JSON.parse(require('fs').readFileSync(__dirname + '/review.test.js.fixtures.json')).wpq.replace('6G uphill', pos).replace('F, H, V, O', q), 'WPQ'); return R.review('WPQ', F, {}); };
+  ok(has(fw('3G 4G', 'F, H, V, O'), 'error', /Tư thế ghi vượt/), '3G+4G chỉ chứng nhận F,V,O (QW-461.9) → ghi F,H,V,O là vượt');
+  ok(!has(fw('2G 3G 4G', 'F, H, V, O'), 'error', /Tư thế ghi vượt/), '2G+3G+4G → mọi tư thế'); }
 ok(has(rw, 'error', /va đập/i), 'Không có Charpy → lỗi');
 ok(has(rw, 'error', /HV10 lớn nhất 362/), 'HV10 362 > 350 → lỗi');
 ok(has(rw, 'info', /10–40 mm/), 'Dải chiều dày W28 t=20 → 10–40');

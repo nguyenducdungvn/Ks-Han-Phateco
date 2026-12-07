@@ -1,7 +1,7 @@
 /* Ks Hàn PHATECO – lõi kỹ thuật: bảng quy tắc, kiểm tra dải, tính vật tư.
  * Chạy được cả trong trình duyệt (window.KSCore) và Node (module.exports).
  * NGUYÊN TẮC: mọi giới hạn kỹ thuật nằm trong RULES/FACTORS, có nguồn và cờ xác nhận.
- * Giá trị ban đầu do AI soạn từ hiểu biết chung -> confirmed:false = "Cần kỹ sư xác nhận".
+ * confirmed:true + src = đã đối chiếu bản tiêu chuẩn gốc (ghi trang); confirmed:false = "Cần kỹ sư xác nhận".
  */
 (function (root) {
   'use strict';
@@ -42,46 +42,43 @@
   ];
 
   const RULES0 = [
-    { id: 'R-THK', std: 'ASME IX', ed: '2023 (cần đối chiếu bản PHATECO dùng)', clause: 'QW-451.1, QW-403.8',
+    { id: 'R-THK', std: 'ASME IX', ed: '2025', clause: 'QW-451.1, QW-403.8',
       cat: 'Cốt yếu', title: 'Dải chiều dày kim loại cơ bản T được chứng nhận',
-      desc: 'Min/max T theo khoảng chiều dày mẫu PQR (bảng QW-451.1, quy đổi mm). Biên khoảng: T<1,5; 1,5–10; 10–19; 19–38; 38–150; >150 mm.', confirmed: false, data: QW451_1 },
-    { id: 'R-DEP', std: 'ASME IX', ed: '2023', clause: 'QW-451.1, QW-404.30',
+      desc: 'Min/max T theo khoảng chiều dày mẫu PQR (bảng QW-451.1, quy đổi mm). Biên khoảng: T<1,5; 1,5–10; 10–19; 19–38; 38–150; >150 mm.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, Table QW-451.1 (tr. PDF 257), QW-403.8', data: QW451_1 },
+    { id: 'R-DEP', std: 'ASME IX', ed: '2025', clause: 'QW-451.1, QW-404.30',
       cat: 'Cốt yếu', title: 'Chiều dày kim loại đắp t tối đa theo từng quá trình',
-      desc: 't max = 2t; nếu t của PQR ≥ 19 mm thì t max = max T của dải (2T / 200 mm / 1,33T).', confirmed: false },
-    { id: 'R-IMP-T', std: 'ASME IX', ed: '2023', clause: 'QW-403.6',
+      desc: 't max = 2t; nếu t của PQR ≥ 19 mm thì t max = max T của dải (2T / 200 mm / 1,33T).', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, Table QW-451.1 (tr. 257), QW-404.30 (tr. 139)' },
+    { id: 'R-IMP-T', std: 'ASME IX', ed: '2025', clause: 'QW-403.6',
       cat: 'Cốt yếu bổ sung (khi có va đập)', title: 'Chiều dày nhỏ nhất khi có yêu cầu va đập',
-      desc: 'Min T = T của PQR hoặc 16 mm, lấy giá trị nhỏ hơn; nếu T < 6 mm thì min = T/2.', confirmed: false },
-    { id: 'R-PNO', std: 'ASME IX', ed: '2023', clause: 'QW-403.11, QW-424.1',
+      desc: 'Min T = T của PQR hoặc 16 mm, lấy giá trị nhỏ hơn; nếu T < 6 mm thì min = T/2.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, QW-403.6 (tr. 136)' },
+    { id: 'R-PNO', std: 'ASME IX', ed: '2025', clause: 'QW-403.11, QW-424.1',
       cat: 'Cốt yếu', title: 'Nhóm vật liệu cơ bản (P-No.)',
-      desc: 'Cặp P-No. của yêu cầu phải trùng cặp P-No. của PQR (không phân biệt thứ tự). Các trường hợp mở rộng khác của QW-424.1 chưa đưa vào → kỹ sư xem xét.', confirmed: false },
-    { id: 'R-GNO', std: 'ASME IX', ed: '2023', clause: 'QW-403.5',
+      desc: 'Cặp P-No. của yêu cầu phải trùng cặp P-No. của PQR (không phân biệt thứ tự). Các trường hợp mở rộng khác của QW-424.1 chưa đưa vào → kỹ sư xem xét.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, QW-403.11 (tr. 136), QW-424.1 (tr. 243) – ứng dụng kiểm chặt hơn (trùng cặp P-No.)' },
+    { id: 'R-GNO', std: 'ASME IX', ed: '2025', clause: 'QW-403.5',
       cat: 'Cốt yếu bổ sung (khi có va đập)', title: 'Group No. khi có yêu cầu va đập',
-      desc: 'Khi có va đập: Group No. của vật liệu phải trùng PQR.', confirmed: false },
-    { id: 'R-FNO', std: 'ASME IX', ed: '2023', clause: 'QW-404.4, QW-432',
-      cat: 'Cốt yếu', title: 'Nhóm vật liệu hàn F-No.', desc: 'F-No. phải trùng PQR.', confirmed: false },
-    { id: 'R-ANO', std: 'ASME IX', ed: '2023', clause: 'QW-404.5, QW-442',
-      cat: 'Cốt yếu', title: 'Thành phần kim loại đắp A-No. (thép)', desc: 'A-No. phải trùng PQR.', confirmed: false },
-    { id: 'R-PROC', std: 'ASME IX', ed: '2023', clause: 'QW-401.1, QW-250',
-      cat: 'Cốt yếu', title: 'Quá trình hàn', desc: 'Quá trình yêu cầu phải có trong PQR.', confirmed: false },
-    { id: 'R-PRE', std: 'ASME IX', ed: '2023', clause: 'QW-406.1',
+      desc: 'Khi có va đập: Group No. của vật liệu phải trùng PQR.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, QW-403.5 (tr. 136)' },
+    { id: 'R-FNO', std: 'ASME IX', ed: '2025', clause: 'QW-404.4, QW-432',
+      cat: 'Cốt yếu', title: 'Nhóm vật liệu hàn F-No.', desc: 'F-No. phải trùng PQR.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, QW-404.4 (tr. 138)' },
+    { id: 'R-ANO', std: 'ASME IX', ed: '2025', clause: 'QW-404.5, QW-442',
+      cat: 'Cốt yếu', title: 'Thành phần kim loại đắp A-No. (thép)', desc: 'A-No. phải trùng PQR; riêng A-No. 1 và A-No. 2 chứng nhận lẫn nhau.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, QW-404.5 (tr. 138)' },
+    { id: 'R-PROC', std: 'ASME IX', ed: '2025', clause: 'QW-401.1, QW-250',
+      cat: 'Cốt yếu', title: 'Quá trình hàn', desc: 'Quá trình yêu cầu phải có trong PQR.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, QW-401.1 (tr. 134)' },
+    { id: 'R-PRE', std: 'ASME IX', ed: '2025', clause: 'QW-406.1',
       cat: 'Cốt yếu', title: 'Giảm nhiệt độ gia nhiệt (Preheat)',
-      desc: 'Preheat yêu cầu không được thấp hơn preheat PQR quá 55 °C (100 °F).', confirmed: false, data: { maxDrop: 55 } },
-    { id: 'R-PWHT', std: 'ASME IX', ed: '2023', clause: 'QW-407.1',
-      cat: 'Cốt yếu', title: 'Điều kiện PWHT', desc: 'Loại PWHT phải trùng PQR.', confirmed: false },
-    { id: 'R-GAS', std: 'ASME IX', ed: '2023', clause: 'QW-408.2',
-      cat: 'Cốt yếu', title: 'Khí bảo vệ', desc: 'Loại khí (đơn/hỗn hợp, thành phần danh định) phải trùng PQR.', confirmed: false },
-    { id: 'R-UPHILL', std: 'ASME IX', ed: '2023', clause: 'QW-405.2',
-      cat: 'Cốt yếu bổ sung (khi có va đập)', title: 'Hàn đứng lên (vertical uphill)',
-      desc: 'Khi có va đập: đổi sang hàn đứng lên (3G/5G/6G uphill) mà PQR không hàn đứng lên → cần PQR mới.', confirmed: false },
-    { id: 'R-HI', std: 'ASME IX', ed: '2023', clause: 'QW-409.1',
+      desc: 'Preheat yêu cầu không được thấp hơn preheat PQR quá 55 °C (100 °F).', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, QW-406.1 (tr. 141)', data: { maxDrop: 55 } },
+    { id: 'R-PWHT', std: 'ASME IX', ed: '2025', clause: 'QW-407.1',
+      cat: 'Cốt yếu', title: 'Điều kiện PWHT', desc: 'Loại PWHT phải trùng PQR.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, QW-407.1 (tr. 141)' },
+    { id: 'R-GAS', std: 'ASME IX', ed: '2025', clause: 'QW-408.2',
+      cat: 'Cốt yếu', title: 'Khí bảo vệ', desc: 'Thêm/bỏ khí hoặc đổi thành phần khí phải chứng nhận riêng. Ngoại lệ: dây SFA-5.18/5.20/5.28/5.29 có ký hiệu dải oxy tương đương (vd. OE 50/4) thì khí trong dải đó không cần chứng nhận lại – kỹ sư xét.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, QW-408.2 (tr. 142)' },
+    { id: 'R-HI', std: 'ASME IX', ed: '2025', clause: 'QW-409.1',
       cat: 'Cốt yếu bổ sung (khi có va đập)', title: 'Nhiệt lượng hàn (Heat input)',
-      desc: 'Khi có va đập: nhiệt lượng không vượt nhiệt lượng PQR.', confirmed: false },
-    { id: 'R-IP', std: 'ASME IX', ed: '2023', clause: 'QW-406.3',
+      desc: 'Khi có va đập: nhiệt lượng không vượt nhiệt lượng PQR.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, QW-409.1 (tr. 143)' },
+    { id: 'R-IP', std: 'ASME IX', ed: '2025', clause: 'QW-406.3',
       cat: 'Cốt yếu bổ sung (khi có va đập)', title: 'Nhiệt độ giữa lớp tối đa',
-      desc: 'Khi có va đập: không vượt quá nhiệt độ giữa lớp PQR + 55 °C.', confirmed: false, data: { maxRise: 55 } },
-    { id: 'R-MULTI', std: 'ASME IX', ed: '2023', clause: 'QW-200.4',
+      desc: 'Khi có va đập: không vượt quá nhiệt độ giữa lớp PQR + 55 °C.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, QW-406.3 (tr. 141)', data: { maxRise: 55 } },
+    { id: 'R-MULTI', std: 'ASME IX', ed: '2025', clause: 'QW-200.4',
       cat: 'Cốt yếu', title: 'Kết hợp nhiều PQR / nhiều quá trình',
-      desc: 'Mỗi quá trình chỉ được đắp trong dải t của PQR chứng nhận quá trình đó.', confirmed: false }
+      desc: 'Mỗi quá trình chỉ được đắp trong dải t của PQR chứng nhận quá trình đó.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, QW-200.4 (tr. 81)' }
   ];
 
   const RULES = []; // = RULES0 + CLASS_RULES, gán sau khi khai báo
@@ -178,8 +175,8 @@
 
   // ================= Đăng kiểm tàu (IACS UR W28) và đường ống (API 1104, DNV-ST-F101) =================
   const STANDARDS = [
-    { id: 'ASME IX', fam: 'ASME', name: 'ASME BPVC Section IX', scope: 'Bình áp lực, nồi hơi, đường ống công nghệ (B31)', welder: 'ASME IX QW-300', confirmed: false },
-    { id: 'IACS UR W28', fam: 'IACS', name: 'IACS UR W28 – Welding procedure qualification tests of steels for hull construction and marine structures', scope: 'Kết cấu thân tàu, công trình biển – nền chung của DNV, ABS, NK, LR, BV (thành viên IACS); VR áp dụng qua QCVN 21', welder: 'IACS UR W32 (thợ hàn thép thân tàu) / ISO 9606-1', note: 'Bản Classification Notes IRS 7/2026 dựa trên UR W28: áp dụng cho thử nghiệm mới từ 01/01/2027. Đối chiếu bản UR W28 và quy phạm của đăng kiểm dự án đang hiệu lực.', link: 'https://www.irclass.org/media/8664/36-cn-weld-pro-quali-test-of-steel-for-hull-const-mar-struct_july-2026_new.pdf', confirmed: false },
+    { id: 'ASME IX', fam: 'ASME', name: 'ASME BPVC Section IX (2025)', scope: 'Bình áp lực, nồi hơi, đường ống công nghệ (B31)', welder: 'ASME IX QW-300', confirmed: true },
+    { id: 'IACS UR W28', fam: 'IACS', name: 'IACS UR W28 – Welding procedure qualification tests of steels for hull construction and marine structures', scope: 'Kết cấu thân tàu, công trình biển – nền chung của DNV, ABS, NK, LR, BV (thành viên IACS); VR áp dụng qua QCVN 21', welder: 'IACS UR W32 (thợ hàn thép thân tàu) / ISO 9606-1', note: 'Quy tắc đã đối chiếu UR W28 Rev.3 (9/2025, áp dụng từ 01/01/2027). Quy phạm riêng của từng đăng kiểm (DNV, ABS, NK, LR, BV) chưa có tài liệu – kỹ sư xét thêm.', link: 'https://www.irclass.org/media/8664/36-cn-weld-pro-quali-test-of-steel-for-hull-const-mar-struct_july-2026_new.pdf', confirmed: true },
     { id: 'API 1104', fam: 'API', name: 'API Std 1104 – Welding of Pipelines and Related Facilities (22nd ed., 2021)', scope: 'Đường ống dẫn dầu khí trên bờ/ngoài khơi', welder: 'API 1104 – phần chứng nhận thợ hàn', link: 'https://www.api.org/products-and-services/standards/important-standards-announcements/1104', confirmed: false },
     { id: 'DNV-ST-F101', fam: 'F101', name: 'DNV-ST-F101 Submarine pipeline systems – Appendix C (welding)', scope: 'Đường ống ngầm biển (subsea); kiểm tra AUT mối hàn vòng theo DNV-RP-F118', welder: 'DNV-ST-F101 App.C', note: 'DNV-RP-F118 là chuẩn chứng nhận hệ thống siêu âm tự động (AUT) cho mối hàn vòng ống, không phải chuẩn chứng nhận quy trình hàn.', link: 'https://www.dnv.com/energy/standards-guidelines/dnv-rp-f118-pipe-girth-weld-automated-ultrasonic-testing-system-qualification-and-project-specific-procedure-validation/', confirmed: false },
     { id: 'AWS D1.1', fam: 'AWS', name: 'AWS D1.1 Structural Welding Code – Steel', scope: 'Kết cấu thép', welder: 'AWS D1.1 Clause 6', confirmed: false },
@@ -197,13 +194,13 @@
   const CLASS_RULES = [
     { id: 'C-STD', std: 'Hợp đồng/Spec', ed: '', clause: 'Tiêu chuẩn áp dụng của dự án', cat: 'Chung', title: 'PQR/WPQR phải theo đúng tiêu chuẩn dự án', desc: 'PQR lập theo tiêu chuẩn khác (ví dụ ASME IX cho dự án đăng kiểm tàu) không tự động dùng được; cần đăng kiểm/khách hàng chấp nhận bằng văn bản.', confirmed: false },
     { id: 'C-SOC', std: 'Đăng kiểm', ed: '', clause: 'Quy phạm của đăng kiểm dự án', cat: 'IACS', title: 'WPQR do đăng kiểm của dự án chứng kiến/chấp nhận', desc: 'WPQR chứng kiến bởi đăng kiểm khác phải được đăng kiểm của dự án xem xét chấp nhận.', confirmed: false },
-    { id: 'W-THK', std: 'IACS UR W28', ed: '(theo IRS CN 7/2026)', clause: '§5 Table 2', cat: 'IACS', title: 'Dải chiều dày (giáp mối, T)', desc: 'Nhiều lượt: 3<t≤12: 3–2t; 12<t≤100: 0,5t–2t; t>100: 50–2t. Một lượt: 3<t≤12: 0,5t(≥3)–1,3t; 12<t≤40: 0,5t–1,1t; 40<t≤100: 0,7t–1,1t.', confirmed: false },
-    { id: 'W-GRADE', std: 'IACS UR W28', ed: '', clause: '§5.2.1, §5.2.3', cat: 'IACS', title: 'Cấp thép được chứng nhận', desc: 'Thép thường/cường độ cao hơn: cùng và thấp hơn cấp độ dai (A<B<D<E<F), cùng và hai mức bền thấp hơn. Thép cường độ cao (≥420): cùng và một mức bền thấp hơn.', confirmed: false },
-    { id: 'W-POS', std: 'IACS UR W28', ed: '', clause: '§5.4', cat: 'IACS', title: 'Tư thế hàn', desc: 'Chỉ chứng nhận tư thế đã thử; PC (2G) chứng nhận cả PA (1G) nếu nhiệt lượng trong dải §5.7.', confirmed: false },
-    { id: 'W-HI', std: 'IACS UR W28', ed: '', clause: '§5.7', cat: 'IACS', title: 'Nhiệt lượng', desc: 'Thép thường/cao hơn: 0,75–1,25 × nhiệt lượng thử, tối đa 55 kJ/cm (5,5 kJ/mm).', confirmed: false },
-    { id: 'W-PRE', std: 'IACS UR W28', ed: '', clause: '§5.8', cat: 'IACS', title: 'Preheat và giữa lớp', desc: 'Preheat tối thiểu không thấp hơn khi thử; nhiệt độ giữa lớp tối đa không cao hơn khi thử.', confirmed: false },
-    { id: 'W-CONS', std: 'IACS UR W28', ed: '', clause: '§5.6', cat: 'IACS', title: 'Vật liệu hàn', desc: 'Đổi tên thương mại chỉ khi nhiệt lượng ≤ 50 kJ/cm, cùng dấu cấp phê duyệt, hydro bằng/thấp hơn, cùng hậu tố.', confirmed: false },
-    { id: 'W-TEST', std: 'IACS UR W28', ed: '', clause: '§4.2.2', cat: 'IACS', title: 'Thử nghiệm mẫu giáp mối', desc: 'VT 100%, kiểm tra nứt bề mặt 100%, RT/UT 100%; 2 kéo ngang; 4 uốn (uốn cạnh khi t ≥ 12 mm); va đập Charpy (tâm mối hàn, đường chảy, HAZ +2 mm); 1 macro; độ cứng khi ReH ≥ 355 (HV10 ≤ 350 với ReH ≤ 420).', confirmed: false },
+    { id: 'W-THK', std: 'IACS UR W28', ed: 'Rev.3 (9/2025)', clause: '§5.3.1 Table 2', cat: 'IACS', title: 'Dải chiều dày (giáp mối, T)', desc: 'Nhiều lượt: 3<t≤12: 3–2t; 12<t≤100: 0,5t–2t; t>100: 50–2t. Một lượt: 3<t≤12: 0,5t(≥3)–1,3t; 12<t≤40: 0,5t–1,1t; 40<t≤100: 0,7t–1,1t.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'IACS UR W28 Rev.3 (9/2025), §5.3.1 Table 2 (tr. 14)' },
+    { id: 'W-GRADE', std: 'IACS UR W28', ed: 'Rev.3 (9/2025)', clause: '§5.2.1, §5.2.3', cat: 'IACS', title: 'Cấp thép được chứng nhận', desc: 'Thép thường/cường độ cao hơn: cùng và thấp hơn cấp độ dai (A<B<D<E<F), cùng và hai mức bền thấp hơn. Thép cường độ cao (≥420): cùng và một mức bền thấp hơn.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'IACS UR W28 Rev.3, §5.2.1 (tr. 12), §5.2.3 (tr. 13)' },
+    { id: 'W-POS', std: 'IACS UR W28', ed: 'Rev.3 (9/2025)', clause: '§5.4', cat: 'IACS', title: 'Tư thế hàn', desc: 'Chỉ chứng nhận tư thế đã thử; PC (2G) chứng nhận cả PA (1G) nếu nhiệt lượng trong dải §5.7. Hàn đứng xuống phải chứng nhận riêng.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'IACS UR W28 Rev.3, §5.4 (tr. 16)' },
+    { id: 'W-HI', std: 'IACS UR W28', ed: 'Rev.3 (9/2025)', clause: '§5.7', cat: 'IACS', title: 'Nhiệt lượng', desc: 'Cận trên: +25% nhiệt lượng thử hoặc 55 kJ/cm (thép thường/cao hơn), 38,5 kJ/cm với thép cường độ cao QT; cận dưới: −25%. Cấp 890/960: ±10%.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'IACS UR W28 Rev.3, §5.7 (tr. 17)' },
+    { id: 'W-PRE', std: 'IACS UR W28', ed: 'Rev.3 (9/2025)', clause: '§5.8', cat: 'IACS', title: 'Preheat và giữa lớp', desc: 'Preheat tối thiểu không thấp hơn khi thử; nhiệt độ giữa lớp tối đa không cao hơn khi thử.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'IACS UR W28 Rev.3, §5.8 (tr. 17)' },
+    { id: 'W-CONS', std: 'IACS UR W28', ed: 'Rev.3 (9/2025)', clause: '§5.6', cat: 'IACS', title: 'Vật liệu hàn', desc: 'Đổi tên thương mại chỉ khi nhiệt lượng ≤ 50 kJ/cm (≤ 35 kJ/cm với thép QT ≥ 420), cùng dấu cấp phê duyệt, hydro bằng/thấp hơn, cùng hậu tố.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'IACS UR W28 Rev.3, §5.6.1 (tr. 16)' },
+    { id: 'W-TEST', std: 'IACS UR W28', ed: 'Rev.3 (9/2025)', clause: '§4.2.2', cat: 'IACS', title: 'Thử nghiệm mẫu giáp mối', desc: 'VT 100%, kiểm tra nứt bề mặt 100%, RT/UT 100%; 2 kéo ngang; 4 uốn (2 chân + 2 mặt; khi t ≥ 12 mm được thay bằng 4 uốn cạnh); va đập Charpy (tâm mối hàn, đường chảy, HAZ +2 mm); 1 macro; độ cứng khi ReH ≥ 355 (HV10 ≤ 350 với ReH ≤ 420; ≤ 420 với 420 < ReH ≤ 690). Nghiệm thu khuyết tật: ISO 5817 mức B (một số mức C).', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'IACS UR W28 Rev.3, §4.2.2 (tr. 4–8)' },
     { id: 'P-API', std: 'API 1104', ed: '22nd ed. 2021', clause: 'Biến số cốt yếu của quy trình', cat: 'Đường ống', title: 'Biến số cốt yếu API 1104', desc: 'Quá trình, nhóm vật liệu ống, thiết kế mối nối, tư thế, chiều dày thành, vật liệu hàn, đặc tính điện, thời gian giữa các lượt, hướng hàn, khí/thuốc, tốc độ hàn, preheat, PWHT. Ứng dụng chỉ đối chiếu được một phần – kỹ sư xét đủ bảng.', confirmed: false },
     { id: 'P-F101', std: 'DNV-ST-F101', ed: '', clause: 'Appendix C', cat: 'Đường ống ngầm', title: 'Chứng nhận quy trình hàn ống ngầm', desc: 'Theo App.C (biến số cốt yếu, thử cơ tính, CTOD/ECA khi yêu cầu). AUT mối hàn vòng: DNV-RP-F118.', confirmed: false }
   ];
@@ -356,7 +353,7 @@
       else if (tmax !== null) add('R-DEP', lbl + 'Chiều dày đắp t (mm)', rt, `${pp.t} → t max ${tmax}`, rt <= tmax + 1e-9 ? 'pass' : 'fail', rt <= tmax + 1e-9 ? '' : 'Vượt chiều dày đắp tối đa');
       // F-No, A-No
       if (rp.fno && pp.fno) add('R-FNO', lbl + 'F-No.', rp.fno, pp.fno, String(rp.fno).trim() === String(pp.fno).trim() ? 'pass' : 'fail', String(rp.fno).trim() === String(pp.fno).trim() ? '' : 'Sai nhóm F-No.');
-      if (rp.ano && pp.ano) add('R-ANO', lbl + 'A-No.', rp.ano, pp.ano, String(rp.ano).trim() === String(pp.ano).trim() ? 'pass' : 'fail', String(rp.ano).trim() === String(pp.ano).trim() ? '' : 'Sai A-No.');
+      if (rp.ano && pp.ano) { const a = String(rp.ano).trim(), b = String(pp.ano).trim(); const okA = a === b || (['1', '2'].includes(a) && ['1', '2'].includes(b)); add('R-ANO', lbl + 'A-No.', rp.ano, pp.ano, okA ? 'pass' : 'fail', okA ? (a === b ? '' : 'A-No. 1 và 2 chứng nhận lẫn nhau (QW-404.5)') : 'Sai A-No.'); }
       // Khí
       const pr = PROCESSES.find(x => x.code === rp.code);
       if (pr && pr.gas) {
@@ -385,7 +382,7 @@
       const rip = num(req.interpass), pip = num(pqr.interpass);
       const rise = (ruleOf('R-IP', rules).data || {}).maxRise || 55;
       if (rip !== null && pip !== null) add('R-IP', 'Nhiệt độ giữa lớp max (°C)', rip, `${pip} (cho phép ≤ ${pip + rise})`, rip <= pip + rise ? 'pass' : 'fail', rip <= pip + rise ? '' : 'Vượt nhiệt độ giữa lớp');
-      if (req.uphill && !pqr.uphill) add('R-UPHILL', 'Hàn đứng lên', 'Có', 'Không', 'fail', 'PQR không hàn đứng lên');
+      // QW-405.2 (hàn đứng lên) không còn trong ASME IX 2025 (bảng QW-253 chỉ có QW-405.1, .3 không cốt yếu) → không kiểm.
     }
 
     const summary = rows.some(r => r.status === 'fail') ? 'fail' : rows.some(r => r.status === 'missing') ? 'missing' : 'pass';

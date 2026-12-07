@@ -8,18 +8,18 @@
 
   // ----- Quy tắc xem xét (hiển thị chung với trang Quy tắc) -----
   const REVIEW_RULES = [
-    { id: 'RV-483', std: 'ASME IX', ed: '2023', clause: 'QW-200.2, QW-483', cat: 'Xem xét PQR', title: 'PQR ghi đủ biến số và kết quả thử', desc: 'PQR phải ghi các biến số cốt yếu (và cốt yếu bổ sung khi có va đập) thực tế đã dùng, kết quả thử và xác nhận của nhà sản xuất (QW-200.2).', confirmed: false },
-    { id: 'RV-TEN', std: 'ASME IX', ed: '2023', clause: 'QW-451.1, QW-153', cat: 'Xem xét PQR', title: 'Số mẫu kéo và tiêu chí kéo', desc: 'Giáp mối: 2 mẫu kéo. UTS ≥ UTS tối thiểu quy định của vật liệu cơ bản (hoặc ≥ 95% nếu đứt ở kim loại cơ bản ngoài vùng hàn).', confirmed: false },
-    { id: 'RV-BEND', std: 'ASME IX', ed: '2023', clause: 'QW-451.1, QW-163', cat: 'Xem xét PQR', title: 'Số mẫu uốn và tiêu chí uốn', desc: 'Giáp mối: 4 mẫu uốn (2 mặt + 2 chân hoặc 4 uốn cạnh); T ≥ 19 mm dùng uốn cạnh. Không có vết hở > 3 mm theo mọi hướng.', confirmed: false },
+    { id: 'RV-483', std: 'ASME IX', ed: '2025', clause: 'QW-200.2, QW-483', cat: 'Xem xét PQR', title: 'PQR ghi đủ biến số và kết quả thử', desc: 'PQR phải ghi các biến số cốt yếu (và cốt yếu bổ sung khi có va đập) thực tế đã dùng, kết quả thử và xác nhận của nhà sản xuất (QW-200.2).', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, QW-200.2 (tr. 150)' },
+    { id: 'RV-TEN', std: 'ASME IX', ed: '2025', clause: 'QW-451.1, QW-153', cat: 'Xem xét PQR', title: 'Số mẫu kéo và tiêu chí kéo', desc: 'Giáp mối: 2 mẫu kéo. UTS ≥ UTS tối thiểu quy định của vật liệu cơ bản (hoặc ≥ 95% nếu đứt ở kim loại cơ bản ngoài vùng hàn).', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, QW-153.1 (tr. 68), Table QW-451.1 (tr. 257)' },
+    { id: 'RV-BEND', std: 'ASME IX', ed: '2025', clause: 'QW-451.1, QW-163', cat: 'Xem xét PQR', title: 'Số mẫu uốn và tiêu chí uốn', desc: 'Giáp mối: 4 mẫu uốn (2 mặt + 2 chân); T ≥ 10 mm được thay bằng 4 uốn cạnh; T ≥ 19 mm dùng uốn cạnh. Không có vết hở > 3 mm theo mọi hướng.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, QW-163 (tr. 69), Table QW-451.1 ghi chú (5)' },
     { id: 'RV-UTS', std: 'ASME II-A', ed: '2023', clause: 'Bảng UTS tối thiểu (SA-516, SA-106, SA-36, SA-312, SA-240…)', cat: 'Xem xét PQR', title: 'UTS tối thiểu của vật liệu phổ biến', desc: 'Giá trị UTS tối thiểu danh định theo tiêu chuẩn vật liệu, dùng để so kết quả kéo.', confirmed: false,
       data: { 'SA-516 GR.70': 485, 'SA-516 GR.60': 415, 'SA-106 GR.B': 415, 'SA-53 GR.B': 415, 'SA-36': 400, 'A36': 400, 'SA-312 TP304': 515, 'SA-312 TP316': 515, 'SA-240 304': 515, 'SA-240 316': 515, 'SA-333 GR.6': 415 } },
-    { id: 'RV-482', std: 'ASME IX', ed: '2023', clause: 'QW-200.1, QW-482', cat: 'Xem xét WPS', title: 'WPS ghi đủ biến số và PQR hỗ trợ', desc: 'WPS phải nêu biến số cốt yếu, không cốt yếu (và cốt yếu bổ sung khi cần) và số PQR hỗ trợ.', confirmed: false },
-    { id: 'RV-484', std: 'ASME IX', ed: '2023', clause: 'QW-301.4, QW-484', cat: 'Xem xét chứng chỉ thợ', title: 'WPQ ghi đủ thông tin', desc: 'Ghi biến số thực tế, dải chứng nhận, kết quả kiểm tra, WPS áp dụng, xác nhận của nhà sản xuất.', confirmed: false },
-    { id: 'RV-POS', std: 'ASME IX', ed: '2023', clause: 'QW-461.9', cat: 'Xem xét chứng chỉ thợ', title: 'Tư thế được chứng nhận (giáp mối)', desc: '1G→F; 2G→F,H; 3G→F,V; 4G→F,O; 3G+4G→mọi tư thế; 5G→F,V,O; 6G→mọi tư thế; 2G+5G→mọi tư thế.', confirmed: false,
+    { id: 'RV-482', std: 'ASME IX', ed: '2025', clause: 'QW-200.1, QW-482', cat: 'Xem xét WPS', title: 'WPS ghi đủ biến số và PQR hỗ trợ', desc: 'WPS phải nêu biến số cốt yếu, không cốt yếu (và cốt yếu bổ sung khi cần) và số PQR hỗ trợ.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, QW-200.1 (tr. 80)' },
+    { id: 'RV-484', std: 'ASME IX', ed: '2025', clause: 'QW-301.4, QW-484', cat: 'Xem xét chứng chỉ thợ', title: 'WPQ ghi đủ thông tin', desc: 'Ghi biến số thực tế, dải chứng nhận, kết quả kiểm tra, WPS áp dụng, xác nhận của nhà sản xuất.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, QW-301.4 (tr. 125)' },
+    { id: 'RV-POS', std: 'ASME IX', ed: '2025', clause: 'QW-461.9', cat: 'Xem xét chứng chỉ thợ', title: 'Tư thế được chứng nhận (giáp mối)', desc: '1G→F; 2G→F,H; 3G→F,V; 4G→F,O; 3G+4G→F,V,O; 2G+3G+4G→mọi tư thế; 5G→F,V,O; 6G→mọi tư thế; 2G+5G→mọi tư thế (rãnh, ống ≤ 610 mm theo bảng).', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, Table QW-461.9 (tr. 267)',
       data: { '1G': ['F'], '2G': ['F', 'H'], '3G': ['F', 'V'], '4G': ['F', 'O'], '5G': ['F', 'V', 'O'], '6G': ['F', 'H', 'V', 'O'] } },
-    { id: 'RV-WT', std: 'ASME IX', ed: '2023', clause: 'QW-452.1(b)', cat: 'Xem xét chứng chỉ thợ', title: 'Chiều dày đắp được chứng nhận cho thợ', desc: 't < 13 mm → tối đa 2t; t ≥ 13 mm và ≥ 3 lớp → tối đa theo chiều dày hàn.', confirmed: false },
-    { id: 'RV-OD', std: 'ASME IX', ed: '2023', clause: 'QW-452.3', cat: 'Xem xét chứng chỉ thợ', title: 'Đường kính ống được chứng nhận cho thợ', desc: 'OD mẫu < 25 mm → min = OD mẫu; 25–73 mm → min 25 mm; > 73 mm → min 73 mm.', confirmed: false },
-    { id: 'RV-CONT', std: 'ASME IX', ed: '2023', clause: 'QW-322.1', cat: 'Xem xét chứng chỉ thợ', title: 'Duy trì hiệu lực (continuity)', desc: 'Chứng nhận hết hiệu lực nếu thợ không hàn bằng quá trình đó trong 6 tháng; cần hồ sơ duy trì.', confirmed: false }
+    { id: 'RV-WT', std: 'ASME IX', ed: '2025', clause: 'QW-452.1(b)', cat: 'Xem xét chứng chỉ thợ', title: 'Chiều dày đắp được chứng nhận cho thợ', desc: 'Mọi t → tối đa 2t; t ≥ 13 mm và ≥ 3 lớp → tối đa theo chiều dày hàn.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, Table QW-452.1(b) (tr. 259)' },
+    { id: 'RV-OD', std: 'ASME IX', ed: '2025', clause: 'QW-452.3', cat: 'Xem xét chứng chỉ thợ', title: 'Đường kính ống được chứng nhận cho thợ', desc: 'OD mẫu < 25 mm → min = OD mẫu; 25–73 mm → min 25 mm; > 73 mm → min 73 mm.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, Table QW-452.3 (tr. 259)' },
+    { id: 'RV-CONT', std: 'ASME IX', ed: '2025', clause: 'QW-322.1', cat: 'Xem xét chứng chỉ thợ', title: 'Duy trì hiệu lực (continuity)', desc: 'Chứng nhận hết hiệu lực nếu thợ không hàn bằng quá trình đó trong 6 tháng; cần hồ sơ duy trì.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, QW-322.1 (tr. 128)' }
   ];
 
   // ----- tiện ích -----
@@ -65,7 +65,7 @@
     { const m = first(t, /(?:Date|Ngày)[^\n\d]{0,25}((?:[0-3]?\d)[\/.\-](?:[01]?\d)[\/.\-](?:19|20)?\d\d|(?:19|20)\d\d[\/.\-][01]?\d[\/.\-][0-3]?\d)/i); set('date', m && m[1], m && m[0]); }
     { const s = /F\s*-?\s*101/i.test(t) ? 'DNV-ST-F101' : /API\s*(?:Std\.?\s*)?1104/i.test(t) ? 'API 1104' : /UR\s*W\s*28|\bIACS\b|\bDNV\b|\bABS\b|American Bureau|ClassNK|Nippon Kaiji|Lloyd'?s Register|Bureau Veritas|Đăng kiểm Việt Nam|\bVR\b|QCVN\s*21/i.test(t) ? 'IACS UR W28' : /ASME\s*(?:BPVC\s*)?(?:Sec(?:tion)?\.?\s*)?IX/i.test(t) ? 'ASME IX' : /AWS\s*D1\.1/i.test(t) ? 'AWS D1.1' : /ISO\s*9606/i.test(t) ? 'ISO 9606-1' : /ISO\s*15614/i.test(t) ? 'ISO 15614-1' : ''; set('std', s); }
     { const socs = [['DNV', /\bDNV\b|Det Norske/i], ['ABS', /\bABS\b|American Bureau/i], ['NK', /ClassNK|Nippon Kaiji|\bNKK\b/i], ['LR', /Lloyd'?s Register|\bLRS?\b/], ['BV', /Bureau Veritas|\bBV\b/], ['VR', /Đăng kiểm Việt Nam|Vietnam Register|\bVR\b/]].filter(([, re]) => re.test(t)).map(([c]) => c); set('society', socs.join(', ')); }
-    { const g = uniq(all(t, /\b(?:Grade\s*)?([ABDEF]H(?:32|36|40)|[DEF](?:420|460|500|550|620|690)|X\s?(?:42|46|52|56|60|65|70|80))\b/g).map(m => m[1].replace(/\s/g, ''))); set('grade', g.join(', ')); }
+    { const g = uniq(all(t, /\b(?:Grade\s*)?([ABDEF]H(?:32|36|40)|[ADEF]H?(?:420|460|500|550|620|690)|X\s?(?:42|46|52|56|60|65|70|80))\b/g).map(m => m[1].replace(/\s/g, ''))); set('grade', g.join(', ')); }
     { const hv = all(t, /HV\s*10[^\d\n]{0,25}(\d{3})|(\d{3})\s*HV\s*10/gi).map(m => +(m[1] || m[2])); set('hardness', hv.length ? Math.max(...hv) : ''); }
     set('processes', PROC_WORDS.filter(([, re]) => re.test(t)).map(([c]) => c).join(', '));
     const specs = uniq(all(t, /\b(S?A)[\s\-]?(36|53|105|106|179|192|240|283|285|312|333|335|516|537)\b(?:\s*(?:Gr(?:ade)?\.?|TP|Type)\s*([A-Z0-9]+))?/gi).map(m => `${m[1].toUpperCase()}-${m[2]}${m[3] ? (/^(TP|Type)/i.test(m[0].slice(m[0].indexOf(m[2]) + m[2].length).trim()) ? ' TP' : ' Gr.') + m[3].toUpperCase() : ''}`));
@@ -159,8 +159,15 @@
         if (v('grade')) add('info', 'Cấp thép được chứng nhận', `${v('grade')}: cùng và thấp hơn cấp độ dai; cùng và tối đa hai mức bền thấp hơn (thép cường độ cao: một mức).`, 'W-GRADE');
         if (!v('impact')) add('error', 'Thử va đập', 'WPQR thép thân tàu phải có thử va đập Charpy (tâm mối hàn, đường chảy, HAZ).', 'W-TEST');
         const bc = n('bendCount'); if (bc !== null && bc < 4) add('error', 'Số mẫu uốn', `Đọc được ${bc} mẫu uốn; cần 4 mẫu.`, 'W-TEST');
-        if (T !== null && T >= 12 && v('bendTypes') && !/side/.test(v('bendTypes'))) add('error', 'Loại uốn', `T = ${T} mm ≥ 12 mm: cần uốn cạnh (side bend), tài liệu ghi ${v('bendTypes')}.`, 'W-TEST');
-        const hv = n('hardness'); if (hv === null) add('warn', 'Độ cứng', 'Chưa thấy kết quả độ cứng HV10 (bắt buộc với thép ReH ≥ 355 MPa).', 'W-TEST'); else if (hv > 350) add('error', 'Độ cứng', `HV10 lớn nhất ${hv} > 350 (giới hạn cho thép ReH ≤ 420 MPa) – kiểm tra cấp thép.`, 'W-TEST'); else add('ok', 'Độ cứng', `HV10 lớn nhất ${hv} ≤ 350.`, 'W-TEST');
+        if (T !== null && T >= 12 && v('bendTypes') && !/side/.test(v('bendTypes'))) add('info', 'Loại uốn', `T = ${T} mm ≥ 12 mm: được phép thay 2 uốn chân + 2 uốn mặt bằng 4 uốn cạnh (không bắt buộc).`, 'W-TEST');
+        const g = C.parseGrade(v('grade')); const reh = g ? (g.group === 'H' ? g.s : [235, 315, 355, 390][g.lvl]) : null;
+        const lim = reh === null ? 350 : reh <= 420 ? 350 : reh <= 690 ? 420 : null;
+        const hv = n('hardness');
+        if (reh !== null && reh < 355) { if (hv !== null) add('info', 'Độ cứng', `Cấp ${v('grade')} (ReH ${reh} MPa < 355): không bắt buộc đo độ cứng.`, 'W-TEST'); }
+        else if (hv === null) add('warn', 'Độ cứng', `Chưa thấy kết quả độ cứng HV10 (bắt buộc với thép ReH ≥ 355 MPa${reh ? ', cấp ' + v('grade') + ' ReH ' + reh : ''}).`, 'W-TEST');
+        else if (lim === null) add('info', 'Độ cứng', `HV10 lớn nhất ${hv}; cấp ReH > 690 – giới hạn theo thoả thuận/đăng kiểm.`, 'W-TEST');
+        else if (hv > lim) add('error', 'Độ cứng', `HV10 lớn nhất ${hv} > ${lim} (giới hạn cho ${lim === 350 ? 'ReH ≤ 420' : '420 < ReH ≤ 690'} MPa).`, 'W-TEST');
+        else add('ok', 'Độ cứng', `HV10 lớn nhất ${hv} ≤ ${lim}.`, 'W-TEST');
       } else {
         add('info', 'Biến số cốt yếu', `${v('std')}: ứng dụng chưa có dải số – kỹ sư đối chiếu bảng biến số cốt yếu của tiêu chuẩn.`, rid);
         if (fmS === 'F101') add('info', 'AUT', 'Kiểm tra siêu âm tự động mối hàn vòng theo DNV-RP-F118 (chứng nhận hệ thống AUT, không thay WPQ).', 'P-F101');
@@ -239,7 +246,7 @@
       const tab = REVIEW_RULES.find(r => r.id === 'RV-POS').data;
       if (tested.length) {
         let q = new Set(); tested.forEach(p => (tab[p] || []).forEach(x => q.add(x)));
-        if ((tested.includes('3G') && tested.includes('4G')) || (tested.includes('2G') && tested.includes('5G'))) ['F', 'H', 'V', 'O'].forEach(x => q.add(x));
+        if ((tested.includes('2G') && tested.includes('3G') && tested.includes('4G')) || (tested.includes('2G') && tested.includes('5G'))) ['F', 'H', 'V', 'O'].forEach(x => q.add(x)); // QW-461.9: 3G+4G chỉ F,V,O
         const qs = [...q];
         add('info', 'Tư thế được chứng nhận', `Thử ${tested.join('+')} → ${qs.length === 4 ? 'mọi tư thế' : qs.join(', ')} (giáp mối).`, 'RV-POS');
         const claimed = v('posQualified').toUpperCase().split(/[,; ]+/).filter(Boolean);

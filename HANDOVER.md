@@ -73,3 +73,9 @@ Quy tắc xem xét mới (RV-483, RV-482, RV-484, RV-TEN, RV-BEND, RV-UTS, RV-PO
 
 ## 8. Ngân sách
 Dùng trong hạn mức sẵn có của phiên, không mua thêm. Ước tính đến mốc này khoảng 20 USD / 100 USD (ước lượng, không có đồng hồ đo chính xác).
+
+## Bản 0.3.1 (07/12/2026) – Đối chiếu quy tắc với tài liệu gốc
+- Đã đối chiếu và gỡ cờ "Cần kỹ sư xác nhận" cho 14 quy tắc ASME IX (bản 2025), 9 quy tắc xem xét RV-* (ASME IX 2025) và 7 quy tắc W-* (IACS UR W28 Rev.3, 9/2025). Mỗi quy tắc ghi nguồn + trang PDF trong trường `src`, hiện ở trang Quy tắc ("Đã đối chiếu: ...").
+- Sửa theo tài liệu: QW-405.2 (hàn đứng lên) không còn trong ASME IX 2025 → bỏ R-UPHILL; QW-404.5: A-No. 1 và 2 chứng nhận lẫn nhau; QW-461.9: 3G+4G chỉ F,V,O, 2G+3G+4G mới là mọi tư thế; W28 §4.2.2.4: uốn cạnh khi t ≥ 12 là được phép thay thế, không bắt buộc; W28 §4.2.2.7: độ cứng chỉ bắt buộc khi ReH ≥ 355, giới hạn 350 HV10 (ReH ≤ 420) / 420 HV10 (420–690); W28 §5.7: cận nhiệt lượng QT 38,5 kJ/cm, cấp 890/960 ±10%.
+- Còn cờ (chưa có tài liệu đối chiếu): C-STD, C-SOC, quy phạm riêng DNV/ABS/NK/LR/BV, P-API, P-F101, RV-UTS (cần đối chiếu ASME II-A), hệ số vật tư.
+- Service worker kshan-v8: tải mạng với cache:'no-cache' để bản mới hiện ngay (GitHub Pages để max-age 600).
