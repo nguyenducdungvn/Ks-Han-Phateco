@@ -80,3 +80,11 @@ Dùng trong hạn mức sẵn có của phiên, không mua thêm. Ước tính �
 - P-API (API 1104 22nd §5.4 Table 1, tr. 29–30) và P-F101 (DNV-ST-F101 2021 Table C-3, tr. 350–352) đã đối chiếu, viết lại nội dung theo bảng gốc (bản cũ liệt kê biến số của ấn bản trước).
 - Còn cờ (chưa có tài liệu đối chiếu): C-STD, C-SOC, quy phạm riêng DNV/ABS/NK/LR/BV, RV-UTS (cần đối chiếu ASME II-A), hệ số vật tư. Bộ tri thức IWE ở Tai-lieu-nguon/10_IWE-tri-thuc (có CHO_APP_KS_HAN.md) – chưa dùng.
 - Service worker kshan-v8: tải mạng với cache:'no-cache' để bản mới hiện ngay (GitHub Pages để max-age 600).
+
+## Bản 0.4 (07/12/2026) – Dùng chung dữ liệu cả phòng trên Drive công ty
+- src/sync.js: gộp 3 chiều (base/local/remote) theo id bản ghi; cùng sửa một trường → giữ bản người lưu sau, báo xung đột; currentUser/savedAt/lastBackup là của từng máy.
+- src/cloud.js: chế độ dùng chung (thư mục gốc trên Drive công ty, nên là Shared drive), dữ liệu ở 00_Du-lieu-ung-dung/kshan-du-lieu.json, sao lưu mỗi ngày ở _sao-luu; quyền OAuth `drive` (app Internal không cần thẩm định). Trước khi lưu kiểm phiên bản tệp, ai vừa lưu thì gộp trước; mỗi phút và khi quay lại cửa sổ thì lấy bản mới.
+- Cài đặt → Thư mục dữ liệu chung: dán đường dẫn, Tạo cây thư mục chuẩn (Trưởng phòng), Sao chép link mời (?drive=<id>), Về chế độ cá nhân.
+- src/guide.js + trang #/help: hướng dẫn sử dụng, chế độ dữ liệu, thiết lập dùng chung, cây thư mục Drive (01_PQR … 09_Luu-tru, mẫu dự án), quy ước đặt tên.
+- Kiểm thử: tests/sync.test.js (9), tests/e2e/shared.js (14, giả lập Google/Drive, 2 người dùng).
+- Vẫn cần Google OAuth Client ID (Internal, origin https://cnh.phateco.vn) để dùng thực tế.

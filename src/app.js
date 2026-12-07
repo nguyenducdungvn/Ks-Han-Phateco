@@ -56,7 +56,24 @@
   const me = () => S.settings.users.find(u => u.id === S.settings.currentUser) || S.settings.users[0];
   const isApprover = () => ['approver', 'admin'].includes(me().role);
   let cloudTimer = null, cloudState = '';
-  function cloudSync() { if (!window.KSCloud || !KSCloud.user) return; clearTimeout(cloudTimer); cloudState = 'chờ đồng bộ…'; userBar(); cloudTimer = setTimeout(async () => { try { cloudState = 'đang lưu…'; userBar(); S.savedAt = now(); await KSCloud.save(S); cloudState = 'đã lưu Drive ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); } catch (e) { cloudState = 'LỖI lưu Drive'; toast('Không lưu được lên Drive: ' + e.message, 6000); } userBar(); }, 2500); }
+  // Áp bản đã gộp từ Drive vào máy này (giữ người dùng hiện tại của máy)
+  function applyRemote(st, msg) {
+    const cur = S.settings.currentUser; S = Object.assign(blank(), st); S.settings.currentUser = S.settings.users.some(u => u.id === cur) ? cur : S.settings.currentUser;
+    KSStore.save(S).catch(() => { });
+    if (msg) toast(msg, 6000);
+    const ae = document.activeElement; const editing = !!document.querySelector('#app fieldset') || (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName));
+    if (!editing) route();
+  }
+  const conflictMsg = c => c.length ? ` ${c.length} mục cả hai cùng sửa – đã giữ bản của bạn: ${c.slice(0, 3).join('; ')}${c.length > 3 ? '…' : ''}` : '';
+  function cloudSync() { if (!window.KSCloud || !KSCloud.user) return; clearTimeout(cloudTimer); cloudState = 'chờ đồng bộ…'; userBar(); cloudTimer = setTimeout(async () => { cloudTimer = null; try { cloudState = 'đang lưu…'; userBar(); S.savedAt = now(); const r = await KSCloud.save(S); if (r && r.merged) applyRemote(r.state, 'Đã gộp thay đổi mới của người khác.' + conflictMsg(r.conflicts)); cloudState = 'đã lưu Drive ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); } catch (e) { cloudState = 'LỖI lưu Drive'; toast('Không lưu được lên Drive: ' + e.message, 6000); } userBar(); }, 2500); }
+  // Chế độ dùng chung: mỗi phút và khi quay lại cửa sổ thì lấy bản mới của người khác
+  async function cloudPull() {
+    if (!window.KSCloud || !KSCloud.user || KSCloud.mode !== 'shared' || cloudTimer || cloudPull.busy) return;
+    cloudPull.busy = true;
+    try { const r = await KSCloud.pull(S); if (r) { applyRemote(r.state, `Đã cập nhật dữ liệu mới${r.by ? ' của ' + r.by : ''}.` + conflictMsg(r.conflicts)); cloudState = 'đã đồng bộ ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); userBar(); } } catch (e) { console.warn(e); }
+    cloudPull.busy = false;
+  }
+  setInterval(cloudPull, 60000); window.addEventListener('focus', cloudPull);
   async function save() { cloudSync(); try { await KSStore.save(S); } catch (e) { if (EMBED) { if (!save.warned) { save.warned = 1; toast('Bản xem mẫu: dữ liệu chỉ giữ đến khi đóng trang', 5000); } } else toast('LỖI: không lưu được dữ liệu – ' + e.message, 6000); } }
   function hist(doc, action, note, by) {
     doc.history = doc.history || [];
@@ -620,13 +637,18 @@
       ${window.KSCloud && KSCloud.user ? `<div class="okbox">Đang đăng nhập: ${esc(KSCloud.user.email)}</div>` : ''}
       <div class="fg"><label class="f"><span>Google OAuth Client ID (do quản trị nhập một lần)</span><input id="gcid" value="${esc((window.KSCloud && KSCloud.clientId) || '')}" placeholder="xxxx.apps.googleusercontent.com" ${ap ? '' : 'disabled'}></label></div>
       <div class="bar">${ap ? '<button class="btn" id="gsave">Lưu Client ID</button>' : ''}${window.KSCloud && KSCloud.clientId && !KSCloud.user ? '<button class="btn pri" id="glogin">Đăng nhập @phateco.com</button>' : ''}</div></div>
+    <div class="box"><h2 style="margin-top:0">Thư mục dữ liệu chung của phòng (Drive công ty)</h2>
+      <p>Cả phòng dùng chung một bộ dữ liệu trong một thư mục Drive công ty (nên là Drive dùng chung). Ai được chia sẻ thư mục đó và đăng nhập @phateco.com thì cùng xem, cùng sửa; ứng dụng tự gộp thay đổi và sao lưu mỗi ngày. Xem <a href="#/help">Hướng dẫn</a> mục 4–5.</p>
+      ${window.KSCloud && KSCloud.sharedFolder ? `<div class="okbox">Đang dùng thư mục chung: <b>${esc(KSCloud.sharedName || KSCloud.sharedFolder)}</b> – <a href="https://drive.google.com/drive/folders/${esc(KSCloud.sharedFolder)}" target="_blank" rel="noopener">mở trên Drive ↗</a></div>` : '<p class="mu">Máy này đang dùng chế độ cá nhân.</p>'}
+      <div class="fg"><label class="f"><span>Đường dẫn thư mục chung (…/drive/folders/…)</span><input id="shf" value="${esc(window.KSCloud && KSCloud.sharedFolder ? 'https://drive.google.com/drive/folders/' + KSCloud.sharedFolder : '')}" placeholder="https://drive.google.com/drive/folders/…"></label></div>
+      <div class="bar"><button class="btn pri" id="shset">Dùng thư mục chung</button>${window.KSCloud && KSCloud.sharedFolder ? `<button class="btn" id="shlink">Sao chép link mời</button>${ap ? '<button class="btn" id="shtree">Tạo cây thư mục chuẩn</button>' : ''}<button class="btn danger" id="shoff">Về chế độ cá nhân</button>` : ''}</div><div id="shmsg"></div></div>
     <div class="box"><h2 style="margin-top:0">Trí tuệ nhân tạo Claude</h2>
       <p>Dùng để nhận xét bổ sung khi xem xét tài liệu. Khoá API chỉ lưu trong trình duyệt của máy này, không đồng bộ lên Drive, không nằm trong tệp sao lưu. <b>Khi dùng, văn bản tài liệu được gửi tới Anthropic</b> để xử lý.</p>
       <div class="fg"><label class="f"><span>Khoá API Claude (sk-ant-…)</span><input id="aikey" type="password" value="${esc((window.KSAI && KSAI.key) || '')}" placeholder="sk-ant-api03-…" autocomplete="off"></label><label class="f"><span>Mô hình</span><input disabled value="${esc((window.KSAI && KSAI.MODEL) || '')}"></label></div>
       <div class="bar"><button class="btn pri" id="aisave">Lưu khoá</button><button class="btn" id="aitest">Kiểm tra khoá</button><button class="btn danger" id="aidel">Xoá khoá</button><a class="btn" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Lấy khoá ở Claude Console ↗</a></div>
       <details><summary>Cách lấy khoá API</summary><ol><li>Mở <a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a>, đăng nhập bằng email công ty (tài khoản Console khác tài khoản Claude Team).</li><li>Billing: nạp tín dụng (trả trước) và đặt giới hạn chi tiêu hằng tháng.</li><li>API keys → Create key, đặt tên "Ks Han PHATECO" → sao chép khoá (chỉ hiện một lần).</li><li>Dán vào ô trên, bấm Lưu khoá rồi Kiểm tra khoá. Không gửi khoá qua email/chat.</li></ol></details>
       <div id="aimsg"></div></div>
-    <div class="box"><h2 style="margin-top:0">Sao lưu và khôi phục</h2><p>Dữ liệu chỉ nằm trong trình duyệt của máy này. Sao lưu định kỳ ra tệp JSON và cất ở nơi an toàn. ${S.lastBackup ? 'Lần gần nhất: ' + fmtDate(S.lastBackup) : 'Chưa sao lưu lần nào.'}</p>
+    <div class="box"><h2 style="margin-top:0">Sao lưu và khôi phục</h2><p>${window.KSCloud && KSCloud.user ? 'Dữ liệu đang được lưu trên Drive và trên máy này. Có thể sao lưu thêm' : 'Chưa đăng nhập: dữ liệu chỉ nằm trong trình duyệt của máy này. Sao lưu'} định kỳ ra tệp JSON và cất ở nơi an toàn. ${S.lastBackup ? 'Lần gần nhất: ' + fmtDate(S.lastBackup) : 'Chưa sao lưu lần nào.'}</p>
     <div class="bar"><button class="btn pri" id="bk">Sao lưu ra tệp JSON</button><button class="btn" id="rs">Khôi phục từ JSON</button><input type="file" id="rsf" accept=".json,application/json" style="display:none"></div>
     <div class="bar"><button class="btn" id="smp">Nạp lại dữ liệu mẫu</button><button class="btn danger" id="wipe">Xoá toàn bộ dữ liệu</button></div></div>
     <p class="mu">Ks Hàn PHATECO – © ${new Date().getFullYear()} PHATECO – <a href="#/about">Giới thiệu</a></p>`;
@@ -634,6 +656,27 @@
   function bindSettings() {
     const gs = $('#gsave'); if (gs) gs.onclick = () => { KSCloud.setClientId($('#gcid').value); toast('Đã lưu Client ID'); userBar(); route(); };
     const gl = $('#glogin'); if (gl) gl.onclick = login;
+    $('#shset').onclick = async () => {
+      const id = KSCloud.parseFolder($('#shf').value); if (!id) return uiAlert('Đường dẫn không đúng. Mở thư mục trên Google Drive và sao chép đường dẫn trên thanh địa chỉ (dạng https://drive.google.com/drive/folders/…).');
+      KSCloud.setShared(id, '');
+      if (!KSCloud.clientId) { toast('Đã lưu thư mục chung. Cần Google Client ID và đăng nhập để dùng.', 6000); return route(); }
+      $('#shmsg').innerHTML = '<p class="mu">Đang kiểm tra thư mục…</p>';
+      try {
+        if (!KSCloud.user) await KSCloud.signIn();
+        const f = await KSCloud.checkShared(id); KSCloud.setShared(id, f.name);
+        if (!f.canWrite) toast('Bạn chỉ có quyền xem thư mục này – thay đổi sẽ không lưu được lên Drive.', 7000);
+        if (!f.sharedDrive) toast('Lưu ý: thư mục nằm trong My Drive của một người. Nên dùng Drive dùng chung (Shared drive) của công ty.', 7000);
+        await login();
+      } catch (e) { $('#shmsg').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+    };
+    const sl = $('#shlink'); if (sl) sl.onclick = async () => { const l = location.origin + location.pathname + '?drive=' + KSCloud.sharedFolder; try { await navigator.clipboard.writeText(l); toast('Đã sao chép link mời: ' + l, 6000); } catch (e) { uiAlert('Link mời: ' + l); } };
+    const so = $('#shoff'); if (so) so.onclick = async () => { if (!await uiConfirm('Ngừng dùng thư mục chung trên máy này? Dữ liệu chung trên Drive vẫn giữ nguyên.')) return; KSCloud.setShared('', ''); if (KSCloud.user) KSCloud.signOut(); cloudState = ''; userBar(); route(); };
+    const st = $('#shtree'); if (st) st.onclick = async () => {
+      if (!KSCloud.user) return uiAlert('Đăng nhập trước.');
+      $('#shmsg').innerHTML = '<p class="mu">Đang tạo thư mục…</p>';
+      try { const r = await KSCloud.makeTree(KSGuide.TREE, KSGuide.ROOT_NOTE, p => { $('#shmsg').innerHTML = `<p class="mu">Đang tạo ${esc(p)}…</p>`; }); $('#shmsg').innerHTML = `<div class="okbox">Xong: tạo mới ${r.nDir} thư mục, ${r.nFile} tệp hướng dẫn (thư mục đã có thì giữ nguyên).</div>`; }
+      catch (e) { $('#shmsg').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+    };
     $('#aisave').onclick = () => { const k = $('#aikey').value.trim(); if (k && !/^sk-ant-/.test(k)) return uiAlert('Khoá API Claude bắt đầu bằng "sk-ant-".'); KSAI.setKey(k); toast('Đã lưu khoá trên máy này'); };
     $('#aidel').onclick = () => { KSAI.clearKey(); $('#aikey').value = ''; toast('Đã xoá khoá'); };
     $('#aitest').onclick = async () => { KSAI.setKey($('#aikey').value); $('#aimsg').innerHTML = '<p class="mu">Đang kiểm tra…</p>'; try { await KSAI.test(); $('#aimsg').innerHTML = '<div class="okbox">Khoá hoạt động.</div>'; } catch (e) { $('#aimsg').innerHTML = `<div class="err">${esc(e.message)}</div>`; } };
@@ -749,16 +792,23 @@
   async function login() {
     try {
       const u = await KSCloud.signIn(); toast('Đã đăng nhập ' + u.email);
+      const sharedMode = KSCloud.mode === 'shared';
       let remote = null; try { remote = await KSCloud.load(); } catch (e) { toast(e.message, 6000); }
-      if (remote && remote.settings && Array.isArray(remote.pqrs)) {
-        const localReal = S.pqrs.some(p => !p.sample) || S.wpss.length || (S.reviews || []).length;
-        if (!localReal || await uiConfirm(`Trên Drive của ${u.email} đã có dữ liệu (${remote.pqrs.length} PQR, ${(remote.wpss || []).length} WPS, lưu lúc ${remote.savedAt ? fmtDate(remote.savedAt) : '—'}). Dùng dữ liệu trên Drive thay cho dữ liệu trên máy này?\n(Chọn Huỷ để giữ dữ liệu máy này và ghi đè lên Drive.)`)) { S = Object.assign(blank(), remote); }
-      }
+      const rs = remote && remote.state;
+      const localReal = S.pqrs.some(p => !p.sample) || S.wpss.length || (S.reviews || []).length;
+      if (rs && rs.settings && Array.isArray(rs.pqrs)) {
+        const desc = `${rs.pqrs.length} PQR, ${(rs.wpss || []).length} WPS, lưu lúc ${remote.at ? fmtDate(remote.at) : '—'}${remote.by ? ' bởi ' + remote.by : ''}`;
+        if (sharedMode) {
+          if (!localReal || await uiConfirm(`Dữ liệu chung của phòng: ${desc}.\nDùng dữ liệu chung trên máy này? (Chọn Huỷ để GỘP dữ liệu riêng của máy này vào dữ liệu chung.)`)) S = Object.assign(blank(), rs);
+          else { const m = KSSync.merge({}, S, rs); S = Object.assign(blank(), m.state); toast('Đã gộp dữ liệu máy này vào dữ liệu chung', 5000); }
+        } else if (!localReal || await uiConfirm(`Trên Drive của ${u.email} đã có dữ liệu (${desc}). Dùng dữ liệu trên Drive thay cho dữ liệu trên máy này?\n(Chọn Huỷ để giữ dữ liệu máy này và ghi đè lên Drive.)`)) { S = Object.assign(blank(), rs); }
+      } else if (sharedMode) toast('Thư mục chung chưa có dữ liệu – dữ liệu trên máy này sẽ được đưa lên làm dữ liệu chung.', 6000);
       let usr = S.settings.users.find(x => (x.email || '').toLowerCase() === u.email);
       if (!usr) { usr = { id: uid('u'), name: u.name, email: u.email, title: 'Kỹ sư Công nghệ hàn', role: 'engineer', pin: '' }; S.settings.users.push(usr); toast('Đã thêm ' + u.name + ' với vai trò Ks CNH. Trưởng phòng CNH đổi vai trò trong Cài đặt.', 6000); }
       S.settings.currentUser = usr.id; await save(); userBar(); route();
     } catch (e) { uiAlert(e.message); }
   }
+
 
   // ---------- Giới thiệu ----------
   function pageAbout() {
@@ -816,11 +866,13 @@
       if (a === 'rules') { render(pageRules()); return bindRules(); }
       if (a === 'settings') { render(pageSettings()); return bindSettings(); }
       if (a === 'about') return render(pageAbout());
+      if (a === 'help') return render(KSGuide.html({ shared: window.KSCloud && KSCloud.sharedFolder, sharedName: window.KSCloud && KSCloud.sharedName }));
       render('<p>Không có trang này.</p>');
     } catch (e) { console.error(e); render(`<div class="err">Lỗi hiển thị: ${esc(e.message)}</div>`); }
   }
 
   async function init() {
+    try { const jp = new URLSearchParams(location.search).get('drive'); if (jp && window.KSCloud) { const id = KSCloud.parseFolder(jp); if (id) { KSCloud.setShared(id, ''); setTimeout(() => toast('Đã nhận thư mục dữ liệu chung của phòng. Bấm Đăng nhập @phateco.com để dùng.', 8000), 800); } history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { }
     S = await KSStore.load();
     if (!S) { S = blank(); loadSample(S); await save(); }
     S = Object.assign(blank(), S);
