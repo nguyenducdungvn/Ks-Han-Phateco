@@ -42,8 +42,8 @@
   function blank() {
     return { schema: 1, created: now(), lastBackup: null,
       settings: { company: 'CÔNG TY PHATECO', address: '', logo: '', counters: {}, users: [
-        { id: 'u-eng', name: 'Kỹ sư hàn (mẫu)', role: 'engineer', title: 'Kỹ sư hàn', pin: '' },
-        { id: 'u-qa', name: 'Trưởng phòng QA/QC (mẫu)', role: 'approver', title: 'Trưởng phòng QA/QC – Welding Coordinator', pin: '' }], currentUser: 'u-eng' },
+        { id: 'u-eng', name: 'Ks CNH (mẫu)', role: 'engineer', title: 'Kỹ sư Công nghệ hàn', pin: '', email: '' },
+        { id: 'u-qa', name: 'Trưởng phòng CNH (mẫu)', role: 'approver', title: 'Trưởng phòng Công nghệ hàn', pin: '', email: '' }], currentUser: 'u-eng' },
       pqrs: [], reqs: [], wpss: [], boms: [], reviews: [], rules: {}, factors: null };
   }
   function loadSample(st) {
@@ -52,9 +52,12 @@
     sm.reqs.forEach(r => { if (st.reqs.some(x => x.id === r.id)) return; const d = clone(r); d.history = []; hist(d, 'Tạo dữ liệu mẫu', '', 'Hệ thống'); st.reqs.push(d); });
     if (!st.boms.some(b => b.id === 'bom-s1')) st.boms.push({ id: 'bom-s1', sample: true, name: 'Dự toán mẫu – Bồn chứa 50 m³', reqId: 'req-s1', contingency: '', joints: clone(sm.joints), history: [] });
   }
+  const ROLE = { engineer: 'Ks CNH', approver: 'Trưởng phòng CNH', admin: 'Quản trị + duyệt' };
   const me = () => S.settings.users.find(u => u.id === S.settings.currentUser) || S.settings.users[0];
   const isApprover = () => ['approver', 'admin'].includes(me().role);
-  async function save() { try { await KSStore.save(S); } catch (e) { if (EMBED) { if (!save.warned) { save.warned = 1; toast('Bản xem mẫu: dữ liệu chỉ giữ đến khi đóng trang', 5000); } } else toast('LỖI: không lưu được dữ liệu – ' + e.message, 6000); } }
+  let cloudTimer = null, cloudState = '';
+  function cloudSync() { if (!window.KSCloud || !KSCloud.user) return; clearTimeout(cloudTimer); cloudState = 'chờ đồng bộ…'; userBar(); cloudTimer = setTimeout(async () => { try { cloudState = 'đang lưu…'; userBar(); S.savedAt = now(); await KSCloud.save(S); cloudState = 'đã lưu Drive ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); } catch (e) { cloudState = 'LỖI lưu Drive'; toast('Không lưu được lên Drive: ' + e.message, 6000); } userBar(); }, 2500); }
+  async function save() { cloudSync(); try { await KSStore.save(S); } catch (e) { if (EMBED) { if (!save.warned) { save.warned = 1; toast('Bản xem mẫu: dữ liệu chỉ giữ đến khi đóng trang', 5000); } } else toast('LỖI: không lưu được dữ liệu – ' + e.message, 6000); } }
   function hist(doc, action, note, by) {
     doc.history = doc.history || [];
     const snap = clone(doc); delete snap.history;
@@ -580,7 +583,7 @@
   // ---------- Quy tắc ----------
   function pageRules() {
     const R = rules(); const f = factors(); const ap = isApprover();
-    return `<h1>Quy tắc kỹ thuật và hệ số</h1><div class="warn">Bảng quy tắc ban đầu do AI soạn từ hiểu biết chung về ASME IX và bản IACS UR W28 (qua Classification Notes của IRS 7/2026), <b>chưa được đối chiếu với bản tiêu chuẩn PHATECO đang dùng</b>. Người duyệt (Trưởng phòng QA/QC) đối chiếu từng quy tắc với bản gốc rồi tích "Đã xác nhận". ${ap ? '' : 'Chọn người dùng có quyền duyệt để xác nhận.'}</div>
+    return `<h1>Quy tắc kỹ thuật và hệ số</h1><div class="warn">Bảng quy tắc ban đầu do AI soạn từ hiểu biết chung về ASME IX và bản IACS UR W28 (qua Classification Notes của IRS 7/2026), <b>chưa được đối chiếu với bản tiêu chuẩn PHATECO đang dùng</b>. Người duyệt (Trưởng phòng CNH) đối chiếu từng quy tắc với bản gốc rồi tích "Đã xác nhận". ${ap ? '' : 'Chọn người dùng có quyền duyệt để xác nhận.'}</div>
     <div class="box scroll"><table><tr><th>Mã</th><th>Điều khoản</th><th>Loại</th><th>Nội dung</th><th>Xác nhận</th></tr>${R.map(r => `<tr><td>${r.id}</td><td class="nowrap">${esc(r.std)} ${esc(r.clause)}<br><span class="mu">${esc(r.ed)}</span></td><td>${esc(r.cat)}</td><td><b>${esc(r.title)}</b><br>${esc(r.desc)}</td><td class="nowrap"><label class="cb"><input type="checkbox" data-rule="${r.id}" ${r.confirmed ? 'checked' : ''} ${ap ? '' : 'disabled'}> Đã xác nhận</label>${r.confirmed ? `<span class="mu">${esc(r.by || '')}<br>${fmtDate(r.at)}</span>` : CONF}</td></tr>`).join('')}</table></div>
     <h2>Danh mục tiêu chuẩn và đăng kiểm</h2><div class="box scroll"><table><tr><th>Tiêu chuẩn</th><th>Phạm vi</th><th>Chứng chỉ thợ hàn</th><th>Ghi chú / nguồn</th></tr>${C.STANDARDS.map(x => `<tr><td><b>${esc(x.id)}</b><br><span class="mu">${esc(x.name)}</span></td><td>${esc(x.scope)}</td><td>${esc(x.welder)}</td><td>${esc(x.note || '')}${x.link ? ` <a href="${esc(x.link)}" target="_blank" rel="noopener">nguồn</a>` : ''} ${CONF}</td></tr>`).join('')}</table>
     <table><tr><th>Đăng kiểm</th><th>Quy phạm hàn tham chiếu</th></tr>${C.SOCIETIES.map(x => `<tr><td><b>${esc(x.code)}</b> – ${esc(x.name)}</td><td>${esc(x.doc)}${x.link ? ` <a href="${esc(x.link)}" target="_blank" rel="noopener">nguồn</a>` : ''}</td></tr>`).join('')}</table>
@@ -609,19 +612,35 @@
   function pageSettings() {
     const ap = isApprover() || me().role === 'admin';
     return `<h1>Cài đặt</h1><div class="box"><h2 style="margin-top:0">Công ty</h2><div class="fg"><label class="f"><span>Tên công ty (in trên tài liệu)</span><input id="cname" value="${esc(S.settings.company)}"></label><label class="f"><span>Địa chỉ</span><input id="caddr" value="${esc(S.settings.address)}"></label><label class="f"><span>Logo</span><input type="file" id="clogo" accept="image/*"></label></div>${S.settings.logo ? `<img src="${S.settings.logo}" style="max-height:50px">` : ''}<div class="bar"><button class="btn pri" id="csave">Lưu</button></div></div>
-    <div class="box"><h2 style="margin-top:0">Người dùng</h2><p class="mu">Bản offline: chọn người dùng + mã PIN chỉ để ghi tên vào lịch sử, <b>không phải bảo mật thật</b>. Người duyệt phải khác người lập.</p>
-    <div class="scroll"><table><tr><th>Họ tên</th><th>Chức danh</th><th>Vai trò</th><th>PIN</th><th></th></tr>${S.settings.users.map((u, i) => `<tr><td><input data-u="${i}.name" value="${esc(u.name)}"></td><td><input data-u="${i}.title" value="${esc(u.title)}"></td><td><select data-u="${i}.role">${[['engineer', 'Kỹ sư hàn'], ['approver', 'Người duyệt'], ['admin', 'Quản trị + duyệt']].map(([v, t]) => `<option value="${v}" ${u.role === v ? 'selected' : ''}>${t}</option>`).join('')}</select></td><td><input data-u="${i}.pin" type="password" value="${esc(u.pin)}" style="width:80px"></td><td>${S.settings.users.length > 1 ? `<button class="btn sm danger" data-delu="${i}">Xoá</button>` : ''}</td></tr>`).join('')}</table></div>
+    <div class="box"><h2 style="margin-top:0">Người dùng</h2><p class="mu">Vai trò: <b>Ks CNH</b> lập tài liệu, <b>Trưởng phòng CNH</b> duyệt; người duyệt phải khác người lập. Khi đăng nhập bằng Google, ứng dụng chọn người dùng theo email. Chưa đăng nhập: chọn tên + mã PIN chỉ để ghi lịch sử, <b>không phải bảo mật thật</b>.</p>
+    <div class="scroll"><table><tr><th>Họ tên</th><th>Email @phateco.com</th><th>Chức danh</th><th>Vai trò</th><th>PIN</th><th></th></tr>${S.settings.users.map((u, i) => `<tr><td><input data-u="${i}.name" value="${esc(u.name)}"></td><td><input data-u="${i}.email" value="${esc(u.email || '')}" placeholder="ten@phateco.com"></td><td><input data-u="${i}.title" value="${esc(u.title)}"></td><td><select data-u="${i}.role">${Object.entries(ROLE).map(([v, t]) => `<option value="${v}" ${u.role === v ? 'selected' : ''}>${t}</option>`).join('')}</select></td><td><input data-u="${i}.pin" type="password" value="${esc(u.pin)}" style="width:80px"></td><td>${S.settings.users.length > 1 ? `<button class="btn sm danger" data-delu="${i}">Xoá</button>` : ''}</td></tr>`).join('')}</table></div>
     <div class="bar"><button class="btn" id="uadd">+ Thêm người dùng</button><button class="btn pri" id="usave" ${ap ? '' : 'disabled title="Chỉ người duyệt/quản trị"'}>Lưu người dùng</button></div></div>
+    <div class="box"><h2 style="margin-top:0">Đăng nhập Google và lưu trên Drive</h2>
+      <p>Đăng nhập bằng tài khoản <b>@phateco.com</b>; dữ liệu lưu vào thư mục <b>Ks Han PHATECO</b> trên Google Drive của chính người đăng nhập (tự lưu sau mỗi thay đổi). Ứng dụng chỉ xem được tệp do nó tạo.</p>
+      ${window.KSCloud && KSCloud.user ? `<div class="okbox">Đang đăng nhập: ${esc(KSCloud.user.email)}</div>` : ''}
+      <div class="fg"><label class="f"><span>Google OAuth Client ID (do quản trị nhập một lần)</span><input id="gcid" value="${esc((window.KSCloud && KSCloud.clientId) || '')}" placeholder="xxxx.apps.googleusercontent.com" ${ap ? '' : 'disabled'}></label></div>
+      <div class="bar">${ap ? '<button class="btn" id="gsave">Lưu Client ID</button>' : ''}${window.KSCloud && KSCloud.clientId && !KSCloud.user ? '<button class="btn pri" id="glogin">Đăng nhập @phateco.com</button>' : ''}</div></div>
+    <div class="box"><h2 style="margin-top:0">Trí tuệ nhân tạo Claude</h2>
+      <p>Dùng để nhận xét bổ sung khi xem xét tài liệu. Khoá API chỉ lưu trong trình duyệt của máy này, không đồng bộ lên Drive, không nằm trong tệp sao lưu. <b>Khi dùng, văn bản tài liệu được gửi tới Anthropic</b> để xử lý.</p>
+      <div class="fg"><label class="f"><span>Khoá API Claude (sk-ant-…)</span><input id="aikey" type="password" value="${esc((window.KSAI && KSAI.key) || '')}" placeholder="sk-ant-api03-…" autocomplete="off"></label><label class="f"><span>Mô hình</span><input disabled value="${esc((window.KSAI && KSAI.MODEL) || '')}"></label></div>
+      <div class="bar"><button class="btn pri" id="aisave">Lưu khoá</button><button class="btn" id="aitest">Kiểm tra khoá</button><button class="btn danger" id="aidel">Xoá khoá</button><a class="btn" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Lấy khoá ở Claude Console ↗</a></div>
+      <details><summary>Cách lấy khoá API</summary><ol><li>Mở <a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a>, đăng nhập bằng email công ty (tài khoản Console khác tài khoản Claude Team).</li><li>Billing: nạp tín dụng (trả trước) và đặt giới hạn chi tiêu hằng tháng.</li><li>API keys → Create key, đặt tên "Ks Han PHATECO" → sao chép khoá (chỉ hiện một lần).</li><li>Dán vào ô trên, bấm Lưu khoá rồi Kiểm tra khoá. Không gửi khoá qua email/chat.</li></ol></details>
+      <div id="aimsg"></div></div>
     <div class="box"><h2 style="margin-top:0">Sao lưu và khôi phục</h2><p>Dữ liệu chỉ nằm trong trình duyệt của máy này. Sao lưu định kỳ ra tệp JSON và cất ở nơi an toàn. ${S.lastBackup ? 'Lần gần nhất: ' + fmtDate(S.lastBackup) : 'Chưa sao lưu lần nào.'}</p>
     <div class="bar"><button class="btn pri" id="bk">Sao lưu ra tệp JSON</button><button class="btn" id="rs">Khôi phục từ JSON</button><input type="file" id="rsf" accept=".json,application/json" style="display:none"></div>
     <div class="bar"><button class="btn" id="smp">Nạp lại dữ liệu mẫu</button><button class="btn danger" id="wipe">Xoá toàn bộ dữ liệu</button></div></div>
-    <p class="mu">Ks Hàn PHATECO – giai đoạn 1 (bản 0.1). Đặc tả: docs/DAC-TA.md.</p>`;
+    <p class="mu">Ks Hàn PHATECO – © ${new Date().getFullYear()} PHATECO – <a href="#/about">Giới thiệu</a></p>`;
   }
   function bindSettings() {
+    const gs = $('#gsave'); if (gs) gs.onclick = () => { KSCloud.setClientId($('#gcid').value); toast('Đã lưu Client ID'); userBar(); route(); };
+    const gl = $('#glogin'); if (gl) gl.onclick = login;
+    $('#aisave').onclick = () => { const k = $('#aikey').value.trim(); if (k && !/^sk-ant-/.test(k)) return uiAlert('Khoá API Claude bắt đầu bằng "sk-ant-".'); KSAI.setKey(k); toast('Đã lưu khoá trên máy này'); };
+    $('#aidel').onclick = () => { KSAI.clearKey(); $('#aikey').value = ''; toast('Đã xoá khoá'); };
+    $('#aitest').onclick = async () => { KSAI.setKey($('#aikey').value); $('#aimsg').innerHTML = '<p class="mu">Đang kiểm tra…</p>'; try { await KSAI.test(); $('#aimsg').innerHTML = '<div class="okbox">Khoá hoạt động.</div>'; } catch (e) { $('#aimsg').innerHTML = `<div class="err">${esc(e.message)}</div>`; } };
     $('#csave').onclick = async () => { S.settings.company = $('#cname').value; S.settings.address = $('#caddr').value; await save(); toast('Đã lưu'); };
     $('#clogo').onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = async () => { S.settings.logo = r.result; await save(); route(); }; r.readAsDataURL(f); };
     const readU = () => document.querySelectorAll('[data-u]').forEach(el => { const [i, k] = el.dataset.u.split('.'); S.settings.users[+i][k] = el.value; });
-    $('#uadd').onclick = () => { readU(); S.settings.users.push({ id: uid('u'), name: 'Người dùng mới', title: '', role: 'engineer', pin: '' }); render(pageSettings()); bindSettings(); };
+    $('#uadd').onclick = () => { readU(); S.settings.users.push({ id: uid('u'), name: 'Người dùng mới', title: 'Kỹ sư Công nghệ hàn', role: 'engineer', pin: '', email: '' }); render(pageSettings()); bindSettings(); };
     document.querySelectorAll('[data-delu]').forEach(b => b.onclick = () => { readU(); S.settings.users.splice(+b.dataset.delu, 1); if (!S.settings.users.some(u => u.id === S.settings.currentUser)) S.settings.currentUser = S.settings.users[0].id; render(pageSettings()); bindSettings(); });
     $('#usave').onclick = async () => { readU(); await save(); userBar(); toast('Đã lưu người dùng'); };
     $('#bk').onclick = async () => { S.lastBackup = now(); await save(); download(`kshan-saoluu-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(S, null, 1), 'application/json'); route(); };
@@ -669,6 +688,7 @@
     const f = r.findings.slice().sort((a, b) => order[a.level] - order[b.level]);
     return `<h2>Bước 2 – Nhận xét, đánh giá</h2><div class="${r.counts.error ? 'err' : r.counts.warn ? 'warn' : 'okbox'}"><b>${esc(r.verdict)}</b> – ${r.counts.error} lỗi, ${r.counts.warn} cảnh báo, ${r.counts.ok} phù hợp, ${r.counts.info} thông tin. ${r.needsConfirm ? CONF : ''}<br><span class="mu">Đây là đề xuất của ứng dụng theo bộ quy tắc hiện có; kết luận chính thức do kỹ sư có thẩm quyền đưa ra.</span></div>
     <div class="box scroll"><table><tr><th>Mức</th><th>Mục</th><th>Nhận xét</th><th>Điều khoản</th></tr>${f.map(x => `<tr><td>${LV[x.level]}${x.confirm ? '<br>' + CONF : ''}</td><td>${esc(x.item)}</td><td>${esc(x.msg)}</td><td class="nowrap">${x.clause ? 'ASME ' + esc(x.clause.replace(/^ASME\s*/, '')) : ''}</td></tr>`).join('')}</table></div>
+    <div class="box"><h3 style="margin-top:0">Nhận xét bổ sung bằng AI Claude</h3>${rv.ai ? `<div style="white-space:pre-wrap">${esc(rv.ai.text)}</div><p class="mu">${esc(rv.ai.model)} – ${fmtDate(rv.ai.at)}. AI có thể sai; kỹ sư kiểm tra từng ý trước khi dùng.</p>` : `<p class="mu">Gửi văn bản tài liệu và thông số đã kiểm tra tới Claude để nhận xét thêm (cần khoá API trong Cài đặt). Tài liệu mật thì không dùng chức năng này.</p>`}${rv.saved && rv.ai ? '' : `<button class="btn" id="raibtn">${rv.ai ? 'Hỏi lại AI' : 'Nhận xét bằng AI Claude'}</button>`}<div id="raimsg"></div></div>
     <div class="box"><label class="f"><span>Ý kiến của kỹ sư xem xét</span><textarea id="rnote" ${rv.saved ? 'disabled' : ''}>${esc(rv.note || '')}</textarea></label></div>
     <div class="bar">${rv.saved ? '' : '<button class="btn pri" id="rsave">Lưu kết quả xem xét</button>'}<button class="btn" id="rword">Xuất báo cáo Word</button><button class="btn" id="rprint">In / PDF</button>${rv.type === 'PQR' ? '<button class="btn" id="rtopqr">Tạo PQR nháp trong kho từ tài liệu này</button>' : ''}</div>`;
   }
@@ -677,6 +697,7 @@
     return [{ h: `${S.settings.company} – BÁO CÁO XEM XÉT TÀI LIỆU`, size: 24 }, { table: [[{ t: 'Tài liệu', head: true }, rv.fileName || 'văn bản dán'], [{ t: 'Loại', head: true }, TYPE_NAME[rv.type] || ''], [{ t: 'Người xem xét', head: true }, rv.by || me().name], [{ t: 'Thời gian', head: true }, fmtDate(rv.at || now())], [{ t: 'Kết luận đề xuất', head: true }, `${r.verdict} (${r.counts.error} lỗi, ${r.counts.warn} cảnh báo)`]], widths: [1, 3] },
       { h: 'Thông số đã xác nhận', size: 20 }, { table: [['Thông số', 'Giá trị', 'Điều khoản'], ...defs.map(([k, l, c]) => [l, ((rv.fields || {})[k] || {}).value || '—', c])], header: true, widths: [2, 3, 1.3] },
       { h: 'Nhận xét', size: 20 }, { table: [['Mức', 'Mục', 'Nhận xét', 'Điều khoản'], ...r.findings.map(x => [{ error: 'Lỗi', warn: 'Cảnh báo', ok: 'Phù hợp', info: 'Thông tin' }[x.level] + (x.confirm ? ' – cần KS xác nhận' : ''), x.item, x.msg, x.clause])], header: true, widths: [1.2, 1.6, 4, 1.4] },
+      ...(rv.ai ? [{ h: 'Nhận xét bổ sung của AI Claude (tham khảo, kỹ sư đã kiểm tra)', size: 20 }, ...rv.ai.text.split('\n').filter(Boolean).map(t => ({ p: t }))] : []),
       { h: 'Ý kiến kỹ sư', size: 20 }, { p: rv.note || '' }, { p: 'Báo cáo do ứng dụng đề xuất từ văn bản đọc được; số liệu đã được người xem xét kiểm tra. Kết luận chính thức thuộc người có thẩm quyền.', color: 'AA0000', size: 16 }];
   }
   function bindReview(rv) {
@@ -703,6 +724,9 @@
     const rt = $('#rtype'); if (rt) rt.onchange = () => { if (rv.saved) return; rv.type = rt.value; rv.fields = KSReview.extract(rv.text || '', rv.type); rv.result = null; after(); };
     const re = $('#reext'); if (re) re.onclick = () => { rv.text = $('#rtext').value; rv.fields = KSReview.extract(rv.text, rv.type); rv.result = null; after(); };
     const dr = $('#dorev'); if (dr) dr.onclick = () => { readF(); rv.result = KSReview.review(rv.type, rv.fields, { pqrs: S.pqrs, wpss: S.wpss, rules: rules() }); $('#rres').innerHTML = reviewResult(rv); bindReview(rv); $('#rres').scrollIntoView({ behavior: 'smooth' }); };
+    const ab = $('#raibtn'); if (ab) ab.onclick = async () => { readF(); if (!KSAI.key) return uiAlert('Chưa có khoá API Claude. Vào Cài đặt → Trí tuệ nhân tạo Claude.'); ab.disabled = true; $('#raimsg').innerHTML = '<p class="mu">Claude đang đọc tài liệu (có thể mất 30–90 giây)…</p>';
+      try { const r = await KSAI.reviewDoc(rv); rv.ai = { text: r.text + (r.truncated ? '\n(… trả lời bị cắt do quá dài)' : ''), model: KSAI.MODEL, at: now() }; if (rv.saved) { const i = (S.reviews || []).findIndex(x => x.id === rv.id); if (i >= 0) { S.reviews[i].ai = rv.ai; await save(); } } $('#rres').innerHTML = reviewResult(rv); bindReview(rv); }
+      catch (e) { ab.disabled = false; $('#raimsg').innerHTML = `<div class="err">${esc(e.message)}</div>`; } };
     const rs = $('#rsave'); if (rs) rs.onclick = async () => { readF(); rv.at = now(); rv.by = me().name; rv.saved = true; if (!rv.id) rv.id = uid('rv'); S.reviews = S.reviews || []; const i = S.reviews.findIndex(x => x.id === rv.id); if (i < 0) S.reviews.push(rv); else S.reviews[i] = rv; hist(rv, 'Lưu xem xét', rv.result.verdict); await save(); toast('Đã lưu kết quả xem xét'); go('#/review/' + rv.id); };
     const rw = $('#rword'); if (rw) rw.onclick = () => { readF(); download(`XemXet_${(rv.fields.docNo && rv.fields.docNo.value) || rv.type}.docx`.replace(/[^\p{L}\p{N}_.-]+/gu, '_'), KSDocx.build(reviewBlocks(rv)), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); };
     const rp = $('#rprint'); if (rp) rp.onclick = () => { if (EMBED) return uiAlert(EMBED_MSG); readF(); const bl = reviewBlocks(rv); $('#print').innerHTML = bl.map(b => b.h ? `<h2>${esc(b.h)}</h2>` : b.table ? `<table>${b.table.map((r, i) => `<tr>${r.map(c => { const t = c && typeof c === 'object' ? c.t : c; return (i === 0 && b.header) || (c && c.head) ? `<th>${esc(t)}</th>` : `<td>${esc(t)}</td>`; }).join('')}</tr>`).join('')}</table>` : `<p>${esc(b.p)}</p>`).join(''); window.print(); };
@@ -714,8 +738,37 @@
   // ---------- người dùng ----------
   function userBar() {
     const u = me();
-    $('#user').innerHTML = `Người dùng: <select id="usel">${S.settings.users.map(x => `<option value="${x.id}" ${x.id === u.id ? 'selected' : ''}>${esc(x.name)} (${{ engineer: 'KS hàn', approver: 'Duyệt', admin: 'QT' }[x.role]})</option>`).join('')}</select>`;
+    const cu = window.KSCloud && KSCloud.user;
+    if (cu) { $('#user').innerHTML = `<span title="${esc(cu.email)}">☁ ${esc(me().name)} – ${esc(ROLE[me().role] || '')}</span> <span class="mu">${esc(cloudState)}</span> <button class="btn sm" id="lout">Đăng xuất</button>`; $('#lout').onclick = () => { KSCloud.signOut(); cloudState = ''; userBar(); toast('Đã đăng xuất – dữ liệu vẫn còn trên máy này và trên Drive'); }; return; }
+    const canLogin = window.KSCloud && KSCloud.clientId;
+    $('#user').innerHTML = `${canLogin ? '<button class="btn sm pri" id="lin">Đăng nhập @phateco.com</button> ' : ''}Người dùng: <select id="usel">${S.settings.users.map(x => `<option value="${x.id}" ${x.id === u.id ? 'selected' : ''}>${esc(x.name)} (${ROLE[x.role] || x.role})</option>`).join('')}</select>`;
+    const li = $('#lin'); if (li) li.onclick = login;
     $('#usel').onchange = async e => { const t = S.settings.users.find(x => x.id === e.target.value); if (t.pin && await uiPrompt('Mã PIN của ' + t.name, true) !== t.pin) { toast('Sai PIN'); return userBar(); } S.settings.currentUser = t.id; await save(); userBar(); route(); };
+  }
+
+  async function login() {
+    try {
+      const u = await KSCloud.signIn(); toast('Đã đăng nhập ' + u.email);
+      let remote = null; try { remote = await KSCloud.load(); } catch (e) { toast(e.message, 6000); }
+      if (remote && remote.settings && Array.isArray(remote.pqrs)) {
+        const localReal = S.pqrs.some(p => !p.sample) || S.wpss.length || (S.reviews || []).length;
+        if (!localReal || await uiConfirm(`Trên Drive của ${u.email} đã có dữ liệu (${remote.pqrs.length} PQR, ${(remote.wpss || []).length} WPS, lưu lúc ${remote.savedAt ? fmtDate(remote.savedAt) : '—'}). Dùng dữ liệu trên Drive thay cho dữ liệu trên máy này?\n(Chọn Huỷ để giữ dữ liệu máy này và ghi đè lên Drive.)`)) { S = Object.assign(blank(), remote); }
+      }
+      let usr = S.settings.users.find(x => (x.email || '').toLowerCase() === u.email);
+      if (!usr) { usr = { id: uid('u'), name: u.name, email: u.email, title: 'Kỹ sư Công nghệ hàn', role: 'engineer', pin: '' }; S.settings.users.push(usr); toast('Đã thêm ' + u.name + ' với vai trò Ks CNH. Trưởng phòng CNH đổi vai trò trong Cài đặt.', 6000); }
+      S.settings.currentUser = usr.id; await save(); userBar(); route();
+    } catch (e) { uiAlert(e.message); }
+  }
+
+  // ---------- Giới thiệu ----------
+  function pageAbout() {
+    const k = window.KS_CONFIG || {};
+    return `<div class="box" style="max-width:760px"><div style="display:flex;gap:18px;align-items:center"><img src="icon.svg" width="96" height="96" alt=""><div><h1 style="margin:0">Ks Hàn PHATECO</h1><p style="margin:4px 0;color:#DA251D;font-weight:700">Trợ lý Kỹ sư Công nghệ hàn</p><p class="mu" style="margin:0">Phiên bản ${esc(k.version || '')}</p></div></div>
+    <p>Quản lý PQR, so khớp yêu cầu dự án, lập preWPS/WPS có kiểm tra dải áp dụng và luồng duyệt, dự toán vật tư hàn, xem xét tài liệu (PQR, WPS, chứng chỉ thợ). Hỗ trợ ASME IX, IACS UR W28 (DNV, ABS, NK, LR, BV, VR), API 1104, DNV-ST-F101.</p>
+    <p><b>© ${new Date().getFullYear()} PHATECO.</b> Bảo lưu mọi quyền. Ứng dụng nội bộ của PHATECO; không sao chép, phân phối khi chưa được PHATECO cho phép.</p>
+    <p>Liên hệ, góp ý: <a href="mailto:${esc(k.contact || '')}">${esc(k.contact || '')}</a></p>
+    <p class="mu">Kết quả của ứng dụng là đề xuất dựa trên bộ quy tắc có ghi điều khoản; quy tắc chưa được kỹ sư xác nhận mang nhãn "Cần kỹ sư xác nhận". Kết luận chính thức thuộc người có thẩm quyền.</p>
+    <p class="mu">Thư viện mã nguồn mở dùng trong ứng dụng: Tesseract.js (Apache-2.0), pdf.js (Apache-2.0), SheetJS Community Edition (Apache-2.0).</p></div>`;
   }
 
   // ---------- router ----------
@@ -762,6 +815,7 @@
       }
       if (a === 'rules') { render(pageRules()); return bindRules(); }
       if (a === 'settings') { render(pageSettings()); return bindSettings(); }
+      if (a === 'about') return render(pageAbout());
       render('<p>Không có trang này.</p>');
     } catch (e) { console.error(e); render(`<div class="err">Lỗi hiển thị: ${esc(e.message)}</div>`); }
   }
@@ -770,6 +824,7 @@
     S = await KSStore.load();
     if (!S) { S = blank(); loadSample(S); await save(); }
     S = Object.assign(blank(), S);
+    S.settings.users.forEach(u => { if (u.id === 'u-eng' && u.name === 'Kỹ sư hàn (mẫu)') { u.name = 'Ks CNH (mẫu)'; u.title = 'Kỹ sư Công nghệ hàn'; } if (u.id === 'u-qa' && u.name === 'Trưởng phòng QA/QC (mẫu)') { u.name = 'Trưởng phòng CNH (mẫu)'; u.title = 'Trưởng phòng Công nghệ hàn'; } });
     if (EMBED) { const bn = document.createElement('div'); bn.className = 'warn'; bn.style.margin = '0'; bn.style.borderRadius = '0'; bn.textContent = 'BẢN XEM MẪU – dữ liệu giả định, chỉ lưu trên trình duyệt của người xem. Xuất Word/PDF/CSV, in và chạy offline chỉ có ở bản trên máy.'; document.body.insertBefore(bn, document.body.firstChild); }
     userBar(); window.addEventListener('hashchange', route); route();
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { });

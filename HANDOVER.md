@@ -24,12 +24,20 @@ Bản mẫu: https://nguyenducdungvn.github.io/ks-han-phateco/ (dự kiến gắ
 | **Xem xét tài liệu**: thả/chụp ảnh, PDF (có chữ hoặc scan), Word .docx, Excel → đọc chữ trong trình duyệt (Tesseract OCR vie+eng, pdf.js, SheetJS đóng gói trong `lib/`), tự nhận diện PQR/WPS/WPQ, trích thông số, **người dùng kiểm tra từng số**, rồi nhận xét Lỗi/Cảnh báo/Phù hợp/Thông tin kèm điều khoản; lưu kết quả, xuất báo cáo Word, tạo PQR nháp từ tài liệu | Xem xét tài liệu |
 | **Đăng kiểm tàu và đường ống** (7/12/2026): chọn tiêu chuẩn IACS UR W28 (nền chung DNV, ABS, NK, LR, BV; VR qua QCVN 21), API 1104, DNV-ST-F101; trường đăng kiểm, cấp thép (AH36…FH40, D420…), hàn một lượt. Kiểm dải theo UR W28: chiều dày §5 Table 2, cấp thép §5.2.1, tư thế §5.4, nhiệt lượng 0,75–1,25× §5.7, preheat/giữa lớp §5.8, vật liệu hàn §5.6, thử nghiệm §4.2.2 (uốn cạnh khi t ≥ 12, Charpy, HV10 ≤ 350). PQR khác tiêu chuẩn dự án → không đạt; khác đăng kiểm → cần đăng kiểm dự án chấp nhận. API 1104/F101: chỉ nhắc bảng biến số cốt yếu (chưa có dải số). Xem xét tài liệu nhận ra WPQR đăng kiểm/ống | Mọi trang; Quy tắc & hệ số có danh mục tiêu chuẩn |
 
+### Bản 0.3 (7/12/2026)
+- Logo mới (mũ hàn, nền vàng), trang **Giới thiệu** (© PHATECO, liên hệ nddung@phateco.com).
+- Vai trò đổi thành **Ks CNH** (lập) và **Trưởng phòng CNH** (duyệt); người dùng có thêm cột email.
+- **Đăng nhập Google chỉ @phateco.com** và **tự lưu dữ liệu lên Google Drive** của người đăng nhập (thư mục "Ks Han PHATECO", tệp kshan-du-lieu.json; quyền drive.file). Cần Google OAuth Client ID (xem mục 3).
+- **AI Claude**: nhập khoá API trong Cài đặt (chỉ lưu trên máy, không đồng bộ); nút "Nhận xét bằng AI Claude" ở trang Xem xét tài liệu; mô hình claude-opus-5-5. Văn bản tài liệu được gửi tới Anthropic khi bấm nút.
+
 ## 3. Việc anh Dũng / kỹ sư PHATECO cần làm trước khi dùng thật
 1. **Đối chiếu bảng quy tắc** (trang Quy tắc & hệ số) với bản ASME IX PHATECO đang dùng, tích "Đã xác nhận" từng dòng. Đến khi đó mọi kết quả mang nhãn vàng "Cần kỹ sư xác nhận".
 2. **Đối chiếu hệ số vật tư** (hiệu suất đắp: SMAW 0,60; GTAW 0,97; GMAW 0,93; FCAW 0,85…; khối lượng riêng; dự phòng 10%) – đây là giá trị tham khảo phổ biến do AI soạn.
 3. Xác nhận/sửa giả định GĐ-1…GĐ-7 trong `docs/DAC-TA.md`.
 4. Gửi mẫu PQR/WPS/WPQ PHATECO (nếu có) để thay mẫu xuất tạm.
 5. Gửi danh sách PQR thật (Excel) để nhập qua tệp mẫu CSV.
+7. **Google Client ID** (quản trị Google Workspace phateco.com): Google Cloud Console → tạo dự án → bật Google Drive API → OAuth consent screen loại **Internal** → Credentials → OAuth client ID loại Web application, Authorized JavaScript origins: `https://cnh.phateco.vn` → dán Client ID vào Cài đặt (đăng nhập bằng Trưởng phòng CNH) hoặc vào `src/config.js`.
+8. **Khoá API Claude**: console.anthropic.com (tài khoản Console, khác Claude Team) → Billing nạp tín dụng, đặt giới hạn chi tiêu → API keys → Create key → dán vào Cài đặt.
 6. **Đăng kiểm/đường ống**: đối chiếu quy tắc W-*, C-*, P-* với bản UR W28 hiện hành và quy phạm từng đăng kiểm (DNV-RU-SHIP Pt.2 Ch.4, ABS Part 2, ClassNK Part M, LR Materials Rules, BV NR216, QCVN 21 Phần 6). Bộ quy tắc trong ứng dụng lấy từ Classification Notes của IRS (7/2026, dựa trên UR W28, áp dụng thử nghiệm mới từ 01/01/2027) – yêu cầu riêng của từng đăng kiểm có thể khác. API 1104 (22nd ed.) và DNV-ST-F101 App.C cần bộ dải số khi có bản tiêu chuẩn. DNV-RP-F118 là chuẩn chứng nhận hệ thống AUT cho mối hàn vòng, không phải chuẩn quy trình hàn.
 
 ## 4. Kết quả kiểm tra (Agent kiểm tra)
