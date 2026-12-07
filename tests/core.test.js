@@ -114,7 +114,8 @@ const p7 = P('PQR-MAU-007'); ok(C.missingEssentials(p7).length === 0, 'PQR API 1
 const rqApi = { std: 'API 1104', grade: 'API 5L X52', T: 9.5, od: 323.9, processes: [{ code: 'SMAW' }], preheat: 50 };
 const cp = C.checkPQR(rqApi, p7); ok(cp.rows.some(x => x.rule === 'P-API' && x.status === 'missing'), 'API 1104: luôn nhắc kỹ sư đối chiếu bảng biến số cốt yếu');
 ok(C.RULES.filter(r => /^W-/.test(r.id)).every(r => r.confirmed && /Rev\.3/.test(r.src)), 'Quy tắc W-* đã đối chiếu UR W28 Rev.3');
-ok(C.RULES.filter(r => /^(C|P)-/.test(r.id)).every(r => r.confirmed === false), 'Quy tắc đăng kiểm riêng / đường ống chưa có tài liệu đối chiếu → vẫn cần kỹ sư xác nhận');
+ok(C.RULES.filter(r => /^P-/.test(r.id)).every(r => r.confirmed && r.src), 'P-API, P-F101 đã đối chiếu bảng biến số cốt yếu');
+ok(C.RULES.filter(r => /^C-/.test(r.id)).every(r => r.confirmed === false), 'Quy tắc riêng của đăng kiểm chưa có tài liệu → vẫn cần kỹ sư xác nhận');
 
 console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`);
 process.exit(fail ? 1 : 0);
