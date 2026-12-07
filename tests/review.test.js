@@ -1,0 +1,68 @@
+// node tests/review.test.js – xem xét tài liệu từ văn bản mẫu (giả định)
+const R = require('../src/review.js'); const S = require('../data/sample.js');
+let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(c ? '  ĐẠT  ' : '  LỖI  ', n); };
+const has = (res, level, re) => res.findings.some(f => f.level === level && re.test(f.item + ' ' + f.msg));
+
+const PQR_TXT = `PROCEDURE QUALIFICATION RECORD (PQR) QW-483 ASME Section IX
+PQR No.: PQR-TEST-07   WPS No.: pWPS-07   Date: 12/03/2026
+Welding Process: SMAW
+Base Metals (QW-403): Material Spec SA-516 Gr.70 to SA-516 Gr.70  P-No. 1 Group No. 2 to P-No. 1 Group No. 2
+Thickness of test coupon: 25 mm   Deposited weld metal thickness t = 25 mm
+Filler metals (QW-404): SFA 5.1  AWS E7018  F-No. 4  A-No. 1
+Position (QW-405): 1G   Preheat (QW-406): Preheat temp. 50 °C  Interpass 250 °C
+PWHT (QW-407): None
+Electrical: DCEP  Amps 110-160  Volts 21-26
+Tensile Test (QW-150): T1 UTS 520 MPa, T2 UTS 470 MPa  Fracture location: weld metal
+Guided-Bend Tests (QW-160): face bend - acceptable; face bend - acceptable; root bend - acceptable; root bend - acceptable
+We certify that the statements in this record are correct. Certified by: QA Manager`;
+console.log('PQR');
+let ty = R.detectType(PQR_TXT); ok(ty.type === 'PQR', 'Nhận diện PQR ' + JSON.stringify(ty.scores));
+let F = R.extract(PQR_TXT, 'PQR');
+ok(F.docNo.value === 'PQR-TEST-07' && F.T.value === '25' && F.pno.value === '1' && F.fno.value === '4' && F.preheat.value === '50' && F.pwht.value === 'NONE', 'Trích số PQR, T, P-No, F-No, preheat, PWHT: ' + [F.docNo.value, F.T.value, F.pno.value, F.fno.value, F.preheat.value, F.pwht.value].join('|'));
+ok(F.tensile.value === '520, 470' && F.bendCount.value === '4', 'Trích UTS và số mẫu uốn: ' + F.tensile.value + ' / ' + F.bendCount.value);
+let res = R.review('PQR', F, { pqrs: S.pqrs });
+ok(has(res, 'error', /Kết quả kéo.*470.*485/), 'UTS 470 < 485 MPa (SA-516 Gr.70) bị báo lỗi');
+ok(has(res, 'error', /Loại uốn.*side/i), 'T=25 ≥ 19 nhưng dùng uốn mặt/chân → lỗi (cần uốn cạnh)');
+ok(has(res, 'info', /5–50/), 'Báo dải chứng nhận 5–50 mm');
+ok(res.findings.filter(f => f.level !== 'info').every(f => f.clause), 'Mọi nhận xét lỗi/cảnh báo có điều khoản');
+ok(res.needsConfirm, 'Gắn cờ cần kỹ sư xác nhận');
+const P = R.toPQR(F); ok(P.pqrNo === 'PQR-TEST-07' && P.processes[0].fno === '4' && P.bm1.pno === '1' && P.T === 25, 'Chuyển thành PQR nháp');
+
+console.log('WPS');
+const WPS_TXT = `WELDING PROCEDURE SPECIFICATION (WPS)  QW-482
+WPS No.: WPS-PX-01  Rev. 0  Date: 2026-05-01  Supporting PQR No.(s): PQR-MAU-001
+Welding Process: SMAW
+Base metal P-No. 1 to P-No. 1   Base metal thickness range: 5 - 30 mm
+Filler: SFA 5.1 AWS E7018 F-No. 4 A-No. 1
+Positions: All   Preheat min 10 °C  Interpass max 250 °C   PWHT: None
+DCEP  Amps 90-160  Volts 20-26   Approved by: QA`;
+ty = R.detectType(WPS_TXT); ok(ty.type === 'WPS', 'Nhận diện WPS');
+F = R.extract(WPS_TXT, 'WPS');
+ok(F.supportPqr.value === 'PQR-MAU-001' && F.Tmin.value === '5' && F.Tmax.value === '30', 'Trích PQR hỗ trợ và dải T: ' + [F.supportPqr.value, F.Tmin.value, F.Tmax.value].join('|'));
+res = R.review('WPS', F, { pqrs: S.pqrs });
+ok(has(res, 'error', /Chiều dày T.*Vượt/i), 'T max 30 > 24 của PQR-MAU-001 → lỗi');
+const F2 = JSON.parse(JSON.stringify(F)); F2.Tmax.value = '20'; F2.Tmin.value = '5';
+const r2 = R.review('WPS', F2, { pqrs: S.pqrs }); ok(!r2.findings.some(f => f.level === 'error'), 'Sửa T max = 20 → không còn lỗi: ' + r2.findings.filter(f => f.level === 'error').map(f => f.item).join(';'));
+F2.supportPqr.value = 'PQR-XYZ'; ok(has(R.review('WPS', F2, { pqrs: S.pqrs }), 'warn', /chưa có trong kho/), 'PQR không có trong kho → cảnh báo');
+
+console.log('WPQ');
+const WPQ_TXT = `WELDER PERFORMANCE QUALIFICATIONS (WPQ) QW-484
+Welder's name: Nguyen Van A   Stamp No.: W-015   Certificate No.: WPQ-2025-015
+Identification of WPS followed: WPS-PX-01   Test date: 10/01/2025
+Welding process: GTAW   Test coupon: pipe  OD 60.3 mm  Thickness 5.5 mm  Deposited thickness t = 5.5 mm
+Position: 6G uphill   Position qualified: F, H, V, O
+Shielding gas: Argon 99.99%
+Visual examination: acceptable.  Bend tests: face bend acceptable, root bend acceptable
+Examiner: ABC   We certify ... signed`;
+ty = R.detectType(WPQ_TXT); ok(ty.type === 'WPQ', 'Nhận diện chứng chỉ thợ');
+F = R.extract(WPQ_TXT, 'WPQ');
+ok(F.welder.value.startsWith('Nguyen Van A') && F.welderId.value === 'W-015' && F.positions.value === '6G' && F.od.value === '60.3', 'Trích tên, stamp, tư thế, OD: ' + [F.welder.value, F.welderId.value, F.positions.value, F.od.value].join('|'));
+res = R.review('WPQ', F, { now: '2026-12-07', wpss: [] });
+ok(has(res, 'info', /mọi tư thế/) && !has(res, 'error', /Tư thế ghi vượt/), '6G → mọi tư thế, không báo vượt');
+ok(has(res, 'warn', /Duy trì/), 'Ngày thử quá 6 tháng → nhắc QW-322.1');
+ok(has(res, 'info', /tối đa 11 mm/), 't 5,5 → tối đa 11 mm (QW-452.1)');
+ok(has(res, 'info', /OD tối thiểu 25/), 'OD 60,3 → min 25 mm (QW-452.3)');
+const F3 = JSON.parse(JSON.stringify(F)); F3.positions.value = '2G'; ok(has(R.review('WPQ', F3, { now: '2026-12-07' }), 'error', /Tư thế ghi vượt/), 'Thử 2G mà ghi F,H,V,O → lỗi vượt');
+F3.welder.value = ''; ok(has(R.review('WPQ', F3, {}), 'error', /Họ tên thợ/), 'Thiếu tên thợ → lỗi');
+ok(R.detectType('xin chào').type === '', 'Văn bản không liên quan → không nhận diện');
+console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`); process.exit(fail ? 1 : 0);

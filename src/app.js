@@ -44,7 +44,7 @@
       settings: { company: 'CÔNG TY PHATECO', address: '', logo: '', counters: {}, users: [
         { id: 'u-eng', name: 'Kỹ sư hàn (mẫu)', role: 'engineer', title: 'Kỹ sư hàn', pin: '' },
         { id: 'u-qa', name: 'Trưởng phòng QA/QC (mẫu)', role: 'approver', title: 'Trưởng phòng QA/QC – Welding Coordinator', pin: '' }], currentUser: 'u-eng' },
-      pqrs: [], reqs: [], wpss: [], boms: [], rules: {}, factors: null };
+      pqrs: [], reqs: [], wpss: [], boms: [], reviews: [], rules: {}, factors: null };
   }
   function loadSample(st) {
     const sm = window.KSSample;
@@ -60,7 +60,7 @@
     const snap = clone(doc); delete snap.history;
     doc.history.push({ v: doc.history.length + 1, at: now(), by: by || me().name, action, note: note || '', snap });
   }
-  function rules() { return C.RULES.map(r => ({ ...r, ...(S.rules[r.id] || {}) })); }
+  function rules() { return [...C.RULES, ...(window.KSReview ? KSReview.REVIEW_RULES : [])].map(r => ({ ...r, ...(S.rules[r.id] || {}) })); }
   function factors() { const f = clone(C.FACTORS); const o = S.factors || {}; ['density', 'efficiency'].forEach(k => Object.assign(f[k], o[k] || {})); ['sawFluxRatio', 'contingency', 'confirmed', 'confirmedBy', 'confirmedAt'].forEach(k => { if (o[k] !== undefined) f[k] = o[k]; }); return f; }
   function nextNo(prefix) { const y = new Date().getFullYear(); const k = prefix + y; S.settings.counters[k] = (S.settings.counters[k] || 0) + 1; return `${prefix}-${y}-${String(S.settings.counters[k]).padStart(3, '0')}`; }
 
@@ -188,7 +188,7 @@
     const cnt = (arr, f) => arr.filter(f).length;
     const days = S.lastBackup ? Math.floor((Date.now() - new Date(S.lastBackup)) / 864e5) : null;
     return `<section class="hero"><h1>Trợ lý Kỹ sư hàn</h1><p>Từ yêu cầu dự án đến preWPS, WPS và dự toán vật tư hàn – có kiểm soát, truy được nguồn điều khoản và PQR. Giai đoạn 1 theo ASME IX.</p></section>
-    ${unconf ? `<div class="warn">${unconf}/${C.RULES.length} quy tắc kỹ thuật chưa được kỹ sư xác nhận. Mọi kết quả dùng các quy tắc này mang nhãn ${CONF}. <a href="#/rules">Xem và xác nhận</a></div>` : ''}
+    ${unconf ? `<div class="warn">${unconf}/${rules().length} quy tắc kỹ thuật chưa được kỹ sư xác nhận. Mọi kết quả dùng các quy tắc này mang nhãn ${CONF}. <a href="#/rules">Xem và xác nhận</a></div>` : ''}
     ${days === null || days > 7 ? `<div class="warn">Dữ liệu chỉ lưu trên trình duyệt của máy này. ${days === null ? 'Chưa sao lưu lần nào.' : 'Lần sao lưu gần nhất ' + days + ' ngày trước.'} <a href="#/settings">Sao lưu ngay</a></div>` : ''}
     <div class="stats">
       <a class="stat" href="#/pqr"><b>${cnt(S.pqrs, p => p.status === 'issued')}</b><small>PQR ban hành / ${S.pqrs.length} tổng</small></a>
@@ -201,7 +201,8 @@
       <a class="stat" href="#/req/new"><b>📝</b>Nhập yêu cầu dự án → tìm PQR → preWPS</a>
       <a class="stat" href="#/pqr/new"><b>📁</b>Nhập PQR mới</a>
       <a class="stat" href="#/pqr/import"><b>📥</b>Nhập nhiều PQR từ Excel/CSV</a>
-      <a class="stat" href="#/bom/new"><b>📦</b>Dự toán vật tư hàn</a></div>
+      <a class="stat" href="#/bom/new"><b>📦</b>Dự toán vật tư hàn</a>
+      <a class="stat" href="#/review/new"><b>🔍</b>Xem xét tài liệu: thả/chụp ảnh PQR, WPS, chứng chỉ thợ</a></div>
     <p class="mu" style="margin-top:16px">Nguyên tắc: AI và ứng dụng chỉ đề xuất; PQR, WPS chỉ có hiệu lực khi người có thẩm quyền duyệt ban hành. Giai đoạn 2 (chưa có): ghi thông số khi hàn PQR/thợ, phiếu yêu cầu thử, đọc kết quả từ ảnh/PDF, đánh giá và cấp thẻ thợ hàn.</p>`;
   }
 
@@ -589,6 +590,86 @@
     $('#wipe').onclick = async () => { if (!await uiConfirm('Xoá TOÀN BỘ dữ liệu trên máy này? Nên sao lưu trước.')) return; if (await uiPrompt('Gõ XOA để xác nhận') !== 'XOA') return; await KSStore.clear(); S = blank(); await save(); userBar(); go('#/'); route(); };
   }
 
+  // ---------- Xem xét tài liệu ----------
+  const LV = { error: '<span class="b fail">Lỗi</span>', warn: '<span class="b missing">Cảnh báo</span>', info: '<span class="b grey">Thông tin</span>', ok: '<span class="b pass">Phù hợp</span>' };
+  const TYPE_NAME = { PQR: 'PQR', WPS: 'WPS', WPQ: 'Chứng chỉ thợ hàn (WPQ)' };
+  function reviewList() {
+    const rs = (S.reviews || []).slice().reverse();
+    return `<h1>Xem xét tài liệu</h1><p class="mu">Thả hoặc chụp ảnh PQR, WPS, chứng chỉ thợ hàn (ảnh, PDF, Word, Excel). Ứng dụng đọc chữ ngay trong trình duyệt, bạn kiểm tra lại số đọc được, rồi ứng dụng đối chiếu với bộ quy tắc có điều khoản và đưa ra nhận xét.</p>
+    <div class="bar"><a class="btn pri" href="#/review/new">+ Xem xét tài liệu mới</a></div>
+    <div class="box scroll"><table><tr><th>Thời gian</th><th>Tệp</th><th>Loại</th><th>Số tài liệu</th><th>Kết luận</th><th>Người xem xét</th></tr>${rs.map(r => `<tr class="click" data-href="#/review/${r.id}"><td class="nowrap">${fmtDate(r.at)}</td><td>${esc(r.fileName)}</td><td>${esc(TYPE_NAME[r.type] || r.type)}</td><td>${esc(r.fields && r.fields.docNo ? r.fields.docNo.value : '')}</td><td>${r.result ? `${r.result.counts.error ? '<span class="b fail">' + r.result.counts.error + ' lỗi</span> ' : ''}${r.result.counts.warn ? '<span class="b missing">' + r.result.counts.warn + ' cảnh báo</span>' : ''}${!r.result.counts.error && !r.result.counts.warn ? '<span class="b pass">Không phát hiện lỗi</span>' : ''}` : ''}</td><td>${esc(r.by)}</td></tr>`).join('') || '<tr><td colspan="6" class="mu">Chưa có.</td></tr>'}</table></div>`;
+  }
+  function reviewPage(rv) {
+    const step1 = `<div class="box" id="drop" style="border:2px dashed var(--bd);text-align:center;padding:26px">
+      <p style="margin:0 0 10px"><b>Thả tệp vào đây</b> hoặc</p>
+      <div class="bar" style="justify-content:center"><label class="btn pri">📷 Chụp ảnh<input type="file" id="cam" accept="image/*" capture="environment" hidden></label><label class="btn">Chọn tệp (ảnh, PDF, Word, Excel)<input type="file" id="pick" accept="image/*,.pdf,.docx,.xlsx,.xls,.csv,.txt" hidden></label></div>
+      ${location.protocol === 'file:' ? '<div class="warn" style="text-align:left">Đang mở trực tiếp từ tệp: đọc ảnh và PDF scan cần mở ứng dụng qua trang web (GitHub Pages hoặc máy chủ cục bộ). Word, Excel, PDF có chữ và văn bản dán vẫn dùng được.</div>' : ''}
+      <p class="mu">Chữ được đọc ngay trên máy bạn (Tesseract OCR, tiếng Việt + Anh), không gửi tài liệu lên máy chủ. Lần đầu dùng sẽ tải bộ đọc chữ (~12 MB) từ chính ứng dụng.</p>
+      <details style="text-align:left"><summary>Hoặc dán văn bản của tài liệu</summary><textarea id="paste" style="min-height:120px"></textarea><button class="btn" id="usepaste">Dùng văn bản này</button></details>
+      <div id="prog" class="mu"></div></div>`;
+    if (!rv.text && !rv.fields) return `<h1>Xem xét tài liệu mới</h1>${step1}`;
+    const defs = KSReview.FIELDS[rv.type] || [];
+    const lowConf = rv.conf !== null && rv.conf !== undefined && rv.conf < 75;
+    return `<h1>Xem xét: ${esc(rv.fileName || 'văn bản dán')} ${rv.saved ? '<span class="b pass">Đã lưu</span>' : ''}</h1>
+    <div class="bar"><a class="btn" href="#/review">← Danh sách</a><button class="btn" id="again">Xem xét tài liệu khác</button></div>
+    ${lowConf ? `<div class="warn">Độ tin cậy đọc chữ thấp (${Math.round(rv.conf)}%). Ảnh mờ, nghiêng hoặc thiếu sáng làm sai số. Hãy kiểm tra kỹ từng số, hoặc chụp lại thẳng, đủ sáng.</div>` : ''}
+    <div class="box"><div class="fg"><label class="f"><span>Loại tài liệu (tự nhận diện – sửa nếu sai)</span><select id="rtype">${[['', '—'], ['PQR', 'PQR'], ['WPS', 'WPS'], ['WPQ', 'Chứng chỉ thợ hàn (WPQ)']].map(([v, t]) => `<option value="${v}" ${rv.type === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="f"><span>Nguồn</span><input disabled value="${esc((rv.kind || '') + (rv.ocr ? ' – đọc bằng OCR' : ''))}"></label></div>
+      ${rv.thumb ? `<details><summary>Xem ảnh tài liệu</summary><img src="${rv.thumb}" style="max-width:100%;border:1px solid var(--bd);border-radius:8px"></details>` : ''}
+      <details><summary>Văn bản đọc được (sửa được, rồi bấm "Trích lại")</summary><textarea id="rtext" style="min-height:200px;font-family:monospace;font-size:12px">${esc(rv.text || '')}</textarea><button class="btn sm" id="reext">Trích lại thông số từ văn bản</button></details></div>
+    <h2>Bước 1 – Kiểm tra số liệu đọc được</h2><div class="warn">Đọc từ ảnh có thể sai. Hãy so từng ô với tài liệu gốc và sửa trước khi xem xét. Ô trống = không tìm thấy trên tài liệu.</div>
+    <div class="box scroll"><table><tr><th>Thông số</th><th>Giá trị (sửa được)</th><th>Đọc được từ</th><th>Điều khoản</th></tr>${defs.map(([k, lbl, cl]) => { const fv = (rv.fields || {})[k] || { value: '', raw: '' };
+      return `<tr><td>${esc(lbl)}</td><td><input data-fk="${k}" value="${esc(fv.value)}" ${rv.saved ? 'disabled' : ''}></td><td class="mu" style="max-width:280px">${esc(String(fv.raw || '').slice(0, 90))}</td><td class="mu nowrap">${esc(cl)}</td></tr>`; }).join('') || '<tr><td colspan="4" class="mu">Chọn loại tài liệu.</td></tr>'}</table></div>
+    ${rv.saved ? '' : '<div class="bar"><button class="btn pri" id="dorev">Đã kiểm tra số liệu – Xem xét</button></div>'}
+    <div id="rres">${rv.result ? reviewResult(rv) : ''}</div>`;
+  }
+  function reviewResult(rv) {
+    const r = rv.result; const order = { error: 0, warn: 1, ok: 2, info: 3 };
+    const f = r.findings.slice().sort((a, b) => order[a.level] - order[b.level]);
+    return `<h2>Bước 2 – Nhận xét, đánh giá</h2><div class="${r.counts.error ? 'err' : r.counts.warn ? 'warn' : 'okbox'}"><b>${esc(r.verdict)}</b> – ${r.counts.error} lỗi, ${r.counts.warn} cảnh báo, ${r.counts.ok} phù hợp, ${r.counts.info} thông tin. ${r.needsConfirm ? CONF : ''}<br><span class="mu">Đây là đề xuất của ứng dụng theo bộ quy tắc hiện có; kết luận chính thức do kỹ sư có thẩm quyền đưa ra.</span></div>
+    <div class="box scroll"><table><tr><th>Mức</th><th>Mục</th><th>Nhận xét</th><th>Điều khoản</th></tr>${f.map(x => `<tr><td>${LV[x.level]}${x.confirm ? '<br>' + CONF : ''}</td><td>${esc(x.item)}</td><td>${esc(x.msg)}</td><td class="nowrap">${x.clause ? 'ASME ' + esc(x.clause.replace(/^ASME\s*/, '')) : ''}</td></tr>`).join('')}</table></div>
+    <div class="box"><label class="f"><span>Ý kiến của kỹ sư xem xét</span><textarea id="rnote" ${rv.saved ? 'disabled' : ''}>${esc(rv.note || '')}</textarea></label></div>
+    <div class="bar">${rv.saved ? '' : '<button class="btn pri" id="rsave">Lưu kết quả xem xét</button>'}<button class="btn" id="rword">Xuất báo cáo Word</button><button class="btn" id="rprint">In / PDF</button>${rv.type === 'PQR' ? '<button class="btn" id="rtopqr">Tạo PQR nháp trong kho từ tài liệu này</button>' : ''}</div>`;
+  }
+  function reviewBlocks(rv) {
+    const r = rv.result; const defs = KSReview.FIELDS[rv.type] || [];
+    return [{ h: `${S.settings.company} – BÁO CÁO XEM XÉT TÀI LIỆU`, size: 24 }, { table: [[{ t: 'Tài liệu', head: true }, rv.fileName || 'văn bản dán'], [{ t: 'Loại', head: true }, TYPE_NAME[rv.type] || ''], [{ t: 'Người xem xét', head: true }, rv.by || me().name], [{ t: 'Thời gian', head: true }, fmtDate(rv.at || now())], [{ t: 'Kết luận đề xuất', head: true }, `${r.verdict} (${r.counts.error} lỗi, ${r.counts.warn} cảnh báo)`]], widths: [1, 3] },
+      { h: 'Thông số đã xác nhận', size: 20 }, { table: [['Thông số', 'Giá trị', 'Điều khoản'], ...defs.map(([k, l, c]) => [l, ((rv.fields || {})[k] || {}).value || '—', c])], header: true, widths: [2, 3, 1.3] },
+      { h: 'Nhận xét', size: 20 }, { table: [['Mức', 'Mục', 'Nhận xét', 'Điều khoản'], ...r.findings.map(x => [{ error: 'Lỗi', warn: 'Cảnh báo', ok: 'Phù hợp', info: 'Thông tin' }[x.level] + (x.confirm ? ' – cần KS xác nhận' : ''), x.item, x.msg, x.clause])], header: true, widths: [1.2, 1.6, 4, 1.4] },
+      { h: 'Ý kiến kỹ sư', size: 20 }, { p: rv.note || '' }, { p: 'Báo cáo do ứng dụng đề xuất từ văn bản đọc được; số liệu đã được người xem xét kiểm tra. Kết luận chính thức thuộc người có thẩm quyền.', color: 'AA0000', size: 16 }];
+  }
+  function bindReview(rv) {
+    const prog = (msg, p) => { const e = $('#prog'); if (e) e.textContent = `${msg}${p !== undefined && p !== null ? ' – ' + Math.round(p * 100) + '%' : ''}`; };
+    const after = () => { render(reviewPage(rv)); bindReview(rv); };
+    const ag = $('#again'); if (ag) ag.onclick = () => go('#/review/new');
+    const runExtract = () => { const d = KSReview.detectType(rv.text); rv.type = rv.type || d.type; rv.fields = KSReview.extract(rv.text, rv.type); };
+    const handle = async file => {
+      if (!file) return; if (file.size > 25 * 1024 * 1024) return uiAlert('Tệp quá 25 MB.');
+      try {
+        rv.fileName = file.name || 'anh-chup.jpg'; prog('Đang đọc tệp…', 0);
+        const r = await KSExtract.fromFile(file, prog);
+        rv.text = r.text; rv.conf = r.conf === undefined ? null : r.conf; rv.ocr = !!r.ocr; rv.kind = r.kind; rv.type = '';
+        if (/^image\//.test(file.type)) rv.thumb = await thumbOf(file);
+        if (!rv.text || rv.text.replace(/\s/g, '').length < 20) { prog(''); return uiAlert('Không đọc được chữ nào đáng kể từ tệp này. Hãy chụp lại rõ hơn hoặc dán văn bản.'); }
+        runExtract(); after();
+      } catch (e) { prog(''); uiAlert('Lỗi đọc tệp: ' + e.message); }
+    };
+    const pick = $('#pick'); if (pick) pick.onchange = e => handle(e.target.files[0]);
+    const cam = $('#cam'); if (cam) cam.onchange = e => handle(e.target.files[0]);
+    const dz = $('#drop'); if (dz) { ['dragover', 'dragenter'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.style.borderColor = 'var(--ac)'; })); dz.addEventListener('dragleave', () => dz.style.borderColor = ''); dz.addEventListener('drop', e => { e.preventDefault(); dz.style.borderColor = ''; handle(e.dataTransfer.files[0]); }); }
+    const up = $('#usepaste'); if (up) up.onclick = () => { const t = $('#paste').value; if (t.trim().length < 20) return toast('Văn bản quá ngắn'); rv.text = t; rv.fileName = 'Văn bản dán'; rv.kind = 'Văn bản'; rv.conf = null; runExtract(); after(); };
+    const readF = () => { document.querySelectorAll('[data-fk]').forEach(el => { rv.fields[el.dataset.fk] = { ...(rv.fields[el.dataset.fk] || {}), value: el.value }; }); const n = $('#rnote'); if (n) rv.note = n.value; };
+    const rt = $('#rtype'); if (rt) rt.onchange = () => { if (rv.saved) return; rv.type = rt.value; rv.fields = KSReview.extract(rv.text || '', rv.type); rv.result = null; after(); };
+    const re = $('#reext'); if (re) re.onclick = () => { rv.text = $('#rtext').value; rv.fields = KSReview.extract(rv.text, rv.type); rv.result = null; after(); };
+    const dr = $('#dorev'); if (dr) dr.onclick = () => { readF(); rv.result = KSReview.review(rv.type, rv.fields, { pqrs: S.pqrs, wpss: S.wpss, rules: rules() }); $('#rres').innerHTML = reviewResult(rv); bindReview(rv); $('#rres').scrollIntoView({ behavior: 'smooth' }); };
+    const rs = $('#rsave'); if (rs) rs.onclick = async () => { readF(); rv.at = now(); rv.by = me().name; rv.saved = true; if (!rv.id) rv.id = uid('rv'); S.reviews = S.reviews || []; const i = S.reviews.findIndex(x => x.id === rv.id); if (i < 0) S.reviews.push(rv); else S.reviews[i] = rv; hist(rv, 'Lưu xem xét', rv.result.verdict); await save(); toast('Đã lưu kết quả xem xét'); go('#/review/' + rv.id); };
+    const rw = $('#rword'); if (rw) rw.onclick = () => { readF(); download(`XemXet_${(rv.fields.docNo && rv.fields.docNo.value) || rv.type}.docx`.replace(/[^\p{L}\p{N}_.-]+/gu, '_'), KSDocx.build(reviewBlocks(rv)), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); };
+    const rp = $('#rprint'); if (rp) rp.onclick = () => { if (EMBED) return uiAlert(EMBED_MSG); readF(); const bl = reviewBlocks(rv); $('#print').innerHTML = bl.map(b => b.h ? `<h2>${esc(b.h)}</h2>` : b.table ? `<table>${b.table.map((r, i) => `<tr>${r.map(c => { const t = c && typeof c === 'object' ? c.t : c; return (i === 0 && b.header) || (c && c.head) ? `<th>${esc(t)}</th>` : `<td>${esc(t)}</td>`; }).join('')}</tr>`).join('')}</table>` : `<p>${esc(b.p)}</p>`).join(''); window.print(); };
+    const tp = $('#rtopqr'); if (tp) tp.onclick = async () => { readF(); const p = KSReview.toPQR(rv.fields); if (!p.pqrNo) return uiAlert('Chưa có số PQR.'); if (S.pqrs.some(x => x.pqrNo === p.pqrNo && +x.rev === +p.rev)) return uiAlert(`PQR ${p.pqrNo} Rev ${p.rev} đã có trong kho.`);
+      p.id = uid('pqr'); p.status = 'draft'; p.createdBy = me().name; p.createdById = me().id; p.note = 'Tạo từ xem xét tài liệu ' + (rv.fileName || ''); p.attachments = rv.thumb ? [{ name: rv.fileName, size: rv.thumb.length * 0.75, type: 'image/jpeg', data: rv.thumb }] : []; hist(p, 'Tạo từ xem xét tài liệu', rv.fileName); S.pqrs.push(p); await save(); toast('Đã tạo PQR nháp – kiểm tra và bổ sung'); go('#/pqr/' + p.id); };
+  }
+  function thumbOf(file) { return new Promise(res => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1200 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); res(c.toDataURL('image/jpeg', 0.75)); }; img.onerror = () => res(''); img.src = URL.createObjectURL(file); }); }
+
   // ---------- người dùng ----------
   function userBar() {
     const u = me();
@@ -632,6 +713,11 @@
         if (b === 'new') { const rq = S.reqs.find(x => x.id === q.get('req')); bo = { id: uid('bom'), name: rq ? 'Dự toán – ' + rq.name : 'Dự toán mới', reqId: rq ? rq.id : '', contingency: '', joints: [{ id: 'J1', type: 'V', t: rq ? rq.T : '', b: 2, c: 2, alpha: 60, reinf: '', length: '', qty: 1, material: 'Thép C-Mn', process: rq && rq.processes && rq.processes[0] ? rq.processes[0].code : 'SMAW', consumable: '', pack: '' }], history: [] }; }
         else { bo = S.boms.find(x => x.id === b); if (!bo) return render('<p>Không tìm thấy.</p>'); bo = clone(bo); }
         render(bomPage(bo)); return bindBom(bo);
+      }
+      if (a === 'review') {
+        if (!b) return render(reviewList());
+        let rv; if (b === 'new') rv = { fields: null, text: '' }; else { rv = (S.reviews || []).find(x => x.id === b); if (!rv) return render('<p>Không tìm thấy.</p>'); rv = clone(rv); }
+        render(reviewPage(rv)); return bindReview(rv);
       }
       if (a === 'rules') { render(pageRules()); return bindRules(); }
       if (a === 'settings') { render(pageSettings()); return bindSettings(); }

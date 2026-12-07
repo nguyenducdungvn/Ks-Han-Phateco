@@ -1,6 +1,8 @@
 # HANDOVER – Ks Hàn PHATECO (Trợ lý Kỹ sư hàn)
 
-Cập nhật: 07/12/2026 · Mốc: **Giai đoạn 1 xong, chờ anh Dũng xem**
+Cập nhật: 07/12/2026 · Mốc: **Giai đoạn 1 + Xem xét tài liệu (ảnh/PDF/Word/Excel)**
+
+Bản mẫu: https://nguyenducdungvn.github.io/ks-han-phateco/ (dự kiến gắn cnh.phateco.vn khi có bản ghi DNS CNAME `cnh` → `nguyenducdungvn.github.io`).
 
 ## 1. Mở ứng dụng
 - Cách nhanh: mở `index.html` bằng Chrome/Edge (bấm đúp). Dữ liệu lưu trong trình duyệt của máy đó.
@@ -19,6 +21,7 @@ Cập nhật: 07/12/2026 · Mốc: **Giai đoạn 1 xong, chờ anh Dũng xem**
 | Dự toán vật tư: vát V/X/nửa V/I/mối góc, mối thẳng hoặc mối vòng ống, hiệu suất đắp, dự phòng, làm tròn theo quy cách, thuốc SAW, khí; xuất CSV mở bằng Excel; in | Vật tư hàn |
 | Bảng quy tắc ASME IX (15 quy tắc) + bảng QW-451.1 + hệ số vật tư, có nguồn và nút "Đã xác nhận" cho người duyệt | Quy tắc & hệ số |
 | Sao lưu/khôi phục JSON, nhắc sao lưu, xoá dữ liệu | Cài đặt |
+| **Xem xét tài liệu**: thả/chụp ảnh, PDF (có chữ hoặc scan), Word .docx, Excel → đọc chữ trong trình duyệt (Tesseract OCR vie+eng, pdf.js, SheetJS đóng gói trong `lib/`), tự nhận diện PQR/WPS/WPQ, trích thông số, **người dùng kiểm tra từng số**, rồi nhận xét Lỗi/Cảnh báo/Phù hợp/Thông tin kèm điều khoản; lưu kết quả, xuất báo cáo Word, tạo PQR nháp từ tài liệu | Xem xét tài liệu |
 
 ## 3. Việc anh Dũng / kỹ sư PHATECO cần làm trước khi dùng thật
 1. **Đối chiếu bảng quy tắc** (trang Quy tắc & hệ số) với bản ASME IX PHATECO đang dùng, tích "Đã xác nhận" từng dòng. Đến khi đó mọi kết quả mang nhãn vàng "Cần kỹ sư xác nhận".
@@ -32,7 +35,13 @@ Cập nhật: 07/12/2026 · Mốc: **Giai đoạn 1 xong, chờ anh Dũng xem**
 - Kiểm tra giao diện bằng trình duyệt thật (Playwright, `tests/e2e/qa*.js`, đường dẫn trong script trỏ tới môi trường dựng, cần sửa nếu chạy lại): lần 1 đạt 12/13 tiêu chí, trả lại NT-12 (vỡ khung 360 px ở form PQR) và 8 lỗi khác (lưu sửa không quay về trang xem, lọc chiều dày dấu phẩy, quyền rút/duyệt, bộ nhớ đệm offline không cập nhật, WPS thiếu dải chiều dày và chức danh người lập trên bản in, số dòng CSV khi ô nhiều dòng, nhãn "fail" tiếng Anh, thiếu nhãn xác nhận ở vài bảng). **Đã sửa hết, chạy lại: 13/13 đạt, không lỗi console.**
 - NT-9 đối chiếu tệp SoloWeld 136: tiết diện rãnh 227,1 mm², kim loại đắp 1,993 kg/m – khớp.
 
+Xem xét tài liệu: `node tests/review.test.js` (23 ca). Chạy thử trình duyệt: ảnh PQR đọc OCR ~5 giây, trích đúng các thông số và bắt lỗi UTS 470 < 485 MPa, thiếu uốn cạnh khi T ≥ 19 mm; PDF chứng chỉ thợ và Word WPS đọc đúng, WPS vượt dải PQR-MAU-001 bị báo lỗi.
+
+Quy tắc xem xét mới (RV-483, RV-482, RV-484, RV-TEN, RV-BEND, RV-UTS, RV-POS, RV-WT, RV-OD, RV-CONT) hiển thị ở trang Quy tắc, chưa xác nhận.
+
 ## 5. Giới hạn đã biết
+- Xem xét tài liệu đọc bằng mẫu chữ (regex) theo bố cục mẫu ASME QW-482/483/484 tiếng Anh/Việt; mẫu biểu khác thường hoặc ảnh mờ/nghiêng sẽ trích thiếu – người dùng phải kiểm tra, sửa từng ô. Chưa có AI phân tích tự do (có thể thêm bằng khoá API Claude riêng).
+- Đọc ảnh/PDF scan cần mở qua trang web (GitHub Pages hoặc máy chủ cục bộ), không chạy khi bấm đúp index.html. Ảnh HEIC của iPhone cần lưu dạng JPG (iPhone thường tự chuyển khi tải lên trình duyệt).
 - Bản offline: PIN chỉ để ghi tên, **không phải bảo mật**; ai dùng máy cũng chọn được người duyệt. Cần máy chủ + đăng nhập (Supabase) nếu dùng chung, ký chính thức.
 - Mỗi máy một kho dữ liệu riêng; trao đổi bằng tệp sao lưu JSON.
 - Quy tắc mới có ASME IX ở mức biến số cốt yếu chính; chưa có: QW-403.10 (GMAW ngắn mạch), QW-424 mở rộng, biến số thợ hàn, AWS D1.1, ISO 15614-1.
