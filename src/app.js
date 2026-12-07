@@ -208,24 +208,45 @@
     const unconf = rules().filter(r => !r.confirmed).length;
     const cnt = (arr, f) => arr.filter(f).length;
     const days = S.lastBackup ? Math.floor((Date.now() - new Date(S.lastBackup)) / 864e5) : null;
-    return `<section class="hero"><h1>Trợ lý Kỹ sư hàn</h1><p>Từ yêu cầu dự án đến preWPS, WPS và dự toán vật tư hàn – có kiểm soát, truy được nguồn điều khoản và PQR. Hỗ trợ ASME IX, đăng kiểm tàu (DNV, ABS, NK, LR, BV, VR theo nền IACS UR W28), API 1104 và DNV-ST-F101 cho đường ống.</p></section>
-    ${unconf ? `<div class="warn">${unconf}/${rules().length} quy tắc kỹ thuật chưa được kỹ sư xác nhận. Mọi kết quả dùng các quy tắc này mang nhãn ${CONF}. <a href="#/rules">Xem và xác nhận</a></div>` : ''}
-    ${days === null || days > 7 ? `<div class="warn">Dữ liệu chỉ lưu trên trình duyệt của máy này. ${days === null ? 'Chưa sao lưu lần nào.' : 'Lần sao lưu gần nhất ' + days + ' ngày trước.'} <a href="#/settings">Sao lưu ngay</a></div>` : ''}
+    const cloudOn = window.KSCloud && KSCloud.user;
+    const docs = [...S.pqrs.map(d => ({ d, t: 'PQR', no: d.pqrNo, h: '#/pqr/' + d.id })), ...S.wpss.map(d => ({ d, t: d.kind || 'WPS', no: d.wpsNo, h: '#/wps/' + d.id }))];
+    const waiting = docs.filter(x => x.d.status === 'review'), returned = docs.filter(x => x.d.status === 'returned' && (x.d.createdById === me().id || !x.d.createdById)), drafts = docs.filter(x => x.d.status === 'draft' && x.d.createdById === me().id);
+    const todo = [...(isApprover() ? waiting.map(x => ({ ...x, why: 'Chờ bạn duyệt' })) : []), ...returned.map(x => ({ ...x, why: 'Bị trả lại – cần sửa' })), ...drafts.map(x => ({ ...x, why: 'Nháp của bạn' }))];
+    const act = [];
+    [...docs, ...(S.reqs || []).map(d => ({ d, t: 'Yêu cầu', no: d.project || d.name || '', h: '#/req/' + d.id })), ...(S.reviews || []).map(d => ({ d, t: 'Xem xét', no: d.title || d.fileName || d.type || '', h: '#/review/' + d.id }))]
+      .forEach(x => (x.d.history || []).forEach(hh => act.push({ at: hh.at, by: hh.by, a: hh.action, t: x.t, no: x.no, h: x.h })));
+    act.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const step = (n, href, ic, t, d, who) => `<a class="fstep ${who}" href="${href}"><span class="fn">${n}</span><b>${ic} ${t}</b><small>${d}</small></a>`;
+    const arrow = '<div class="farr" aria-hidden="true">➜</div>';
+    return `<section class="hero"><h1>Trợ lý Kỹ sư Công nghệ hàn</h1><p>Từ yêu cầu dự án đến preWPS, WPS và dự toán vật tư hàn – có kiểm soát, truy được điều khoản và PQR. ASME IX, đăng kiểm tàu (IACS UR W28: DNV, ABS, NK, LR, BV, VR), API 1104, DNV-ST-F101. Lăn tăn chỗ nào thì bấm nút <b class="qmark">?</b> ở góc dưới để hỏi.</p></section>
+    ${unconf ? `<div class="warn">${unconf}/${rules().length} quy tắc chưa có tài liệu đối chiếu, kết quả dùng chúng mang nhãn ${CONF}. <a href="#/rules">Xem</a></div>` : ''}
+    ${!cloudOn && (days === null || days > 7) ? `<div class="warn">Chưa đăng nhập: dữ liệu chỉ lưu trên trình duyệt máy này. ${days === null ? 'Chưa sao lưu lần nào.' : 'Sao lưu gần nhất ' + days + ' ngày trước.'} <a href="#/settings">Đăng nhập / sao lưu</a></div>` : ''}
     <div class="stats">
-      <a class="stat" href="#/pqr"><b>${cnt(S.pqrs, p => p.status === 'issued')}</b><small>PQR ban hành / ${S.pqrs.length} tổng</small></a>
+      <a class="stat" href="#/pqr"><b>${cnt(S.pqrs, p => p.status === 'issued')}</b><small>PQR ban hành / ${S.pqrs.length}</small></a>
       <a class="stat" href="#/req"><b>${S.reqs.length}</b><small>Yêu cầu dự án</small></a>
       <a class="stat" href="#/wps"><b>${cnt(S.wpss, w => w.kind === 'preWPS' && w.status !== 'superseded')}</b><small>preWPS</small></a>
       <a class="stat" href="#/wps"><b>${cnt(S.wpss, w => w.kind === 'WPS' && w.status === 'issued')}</b><small>WPS ban hành</small></a>
-      <a class="stat" href="#/wps"><b>${cnt([...S.pqrs, ...S.wpss], d => d.status === 'review')}</b><small>Chờ duyệt</small></a>
+      <a class="stat ${waiting.length ? 'hot' : ''}" href="#/wps"><b>${waiting.length}</b><small>Chờ duyệt</small></a>
+      <a class="stat" href="#/review"><b>${(S.reviews || []).length}</b><small>Tài liệu đã xem xét</small></a>
+      <a class="stat" href="#/bom"><b>${S.boms.length}</b><small>Dự toán vật tư</small></a>
     </div>
-    <h2>Bắt đầu</h2><div class="grid">
-      <a class="stat" href="#/req/new"><b>📝</b>Nhập yêu cầu dự án → tìm PQR → preWPS</a>
-      <a class="stat" href="#/pqr/new"><b>📁</b>Nhập PQR mới</a>
-      <a class="stat" href="#/pqr/import"><b>📥</b>Nhập nhiều PQR từ Excel/CSV</a>
-      <a class="stat" href="#/bom/new"><b>📦</b>Dự toán vật tư hàn</a>
-      <a class="stat" href="#/review/new"><b>🔍</b>Xem xét tài liệu: thả/chụp ảnh PQR, WPS, chứng chỉ thợ</a></div>
-    <p class="mu" style="margin-top:16px">Nguyên tắc: AI và ứng dụng chỉ đề xuất; PQR, WPS chỉ có hiệu lực khi người có thẩm quyền duyệt ban hành. Giai đoạn 2 (chưa có): ghi thông số khi hàn PQR/thợ, phiếu yêu cầu thử, đọc kết quả từ ảnh/PDF, đánh giá và cấp thẻ thợ hàn.</p>`;
+    <div class="dash2"><div class="box"><h2 style="margin-top:0">Việc của bạn <span class="mu" style="font-weight:400">(${esc(me().name)} – ${esc(ROLE[me().role] || '')})</span></h2>
+      ${todo.length ? `<table>${todo.slice(0, 8).map(x => `<tr class="click" data-href="${x.h}"><td>${x.t} <b>${esc(x.no)}</b></td><td>${stBadge(x.d.status)}</td><td class="mu">${x.why}</td></tr>`).join('')}</table>` : '<p class="mu">Không có việc tồn. Bắt đầu theo lưu đồ bên dưới.</p>'}</div>
+      <div class="box"><h2 style="margin-top:0">Hoạt động gần đây</h2>${act.length ? `<table>${act.slice(0, 8).map(x => `<tr class="click" data-href="${x.h}"><td class="nowrap mu">${fmtDate(x.at)}</td><td>${esc(x.by || '')}</td><td>${esc(x.a)} – ${x.t} ${esc(x.no)}</td></tr>`).join('')}</table>` : '<p class="mu">Chưa có.</p>'}</div></div>
+
+    <h2>Lưu đồ thực hiện công việc</h2>
+    <div class="box flow"><div class="flegend"><span class="fstep eng mini">Ks CNH</span><span class="fstep apr mini">Trưởng phòng CNH</span><span class="fstep sys mini">Ứng dụng tự làm</span><span class="mu">Bấm vào từng bước để làm.</span></div>
+      <h3>A. Lập WPS cho dự án</h3>
+      <div class="frow">${step(1, '#/pqr', '📁', 'Kho PQR', 'Nhập PQR hiện có (tay/CSV), tệp gốc để Drive 01_PQR', 'eng')}${arrow}${step(2, '#/req/new', '📝', 'Yêu cầu dự án', 'Vật liệu, chiều dày, quá trình, va đập, PWHT, tiêu chuẩn/đăng kiểm', 'eng')}${arrow}${step(3, '#/req', '🔎', 'So khớp PQR', 'Ứng dụng kiểm dải chứng nhận theo điều khoản, chỉ ra chỗ không đạt', 'sys')}${arrow}${step(4, '#/wps', '🧾', 'Lập preWPS', 'Từ PQR đáp ứng; thiếu PQR → lập kế hoạch thử PQR mới', 'eng')}</div>
+      <div class="frow">${step(5, '#/wps', '📤', 'Gửi duyệt', 'Ks CNH gửi; người duyệt phải khác người lập', 'eng')}${arrow}${step(6, '#/wps', '✅', 'Duyệt / trả lại', 'Trưởng phòng CNH duyệt hoặc trả lại kèm lý do (quay lại bước 4)', 'apr')}${arrow}${step(7, '#/wps', '🏁', 'Ban hành WPS', 'Xuất Word/PDF, ký, lưu Drive 02_WPS và 04_Du-an', 'apr')}${arrow}${step(8, '#/bom/new', '📦', 'Dự toán vật tư', 'Danh mục mối hàn → que/dây/thuốc cần mua', 'eng')}</div>
+      <h3>B. Xem xét tài liệu nhận từ khách hàng / nhà thầu phụ</h3>
+      <div class="frow">${step(1, '#/review/new', '📷', 'Thả / chụp tài liệu', 'PQR, WPS, chứng chỉ thợ (PDF, ảnh, Excel)', 'eng')}${arrow}${step(2, '#/review/new', '🤖', 'Đọc và đối chiếu', 'OCR + bộ quy tắc; nhờ AI Claude nhận xét thêm', 'sys')}${arrow}${step(3, '#/review', '🗂', 'Báo cáo xem xét', 'Xuất Word, lưu Drive 04_Du-an/…/04_Xem-xet-tai-lieu', 'eng')}${arrow}${step(4, '#/review', '✍️', 'Kết luận', 'Người có thẩm quyền quyết định chấp nhận / yêu cầu sửa', 'apr')}</div>
+      <h3>C. Khi lăn tăn</h3>
+      <div class="frow">${step('?', 'javascript:KSAsk.open()', '💬', 'Hỏi Ks Hàn PHATECO', 'Tra kho tri thức nội bộ → nguồn tin cậy trên mạng → gợi ý xử lý; chụp ảnh/thả tệp để hỏi', 'sys')}${arrow}${step('i', '#/help', '📘', 'Hướng dẫn', 'Cách dùng, dữ liệu, cây thư mục Drive chung', 'sys')}</div>
+    </div>
+    <p class="mu" style="margin-top:16px">Nguyên tắc: AI và ứng dụng chỉ đề xuất; PQR, WPS chỉ có hiệu lực khi người có thẩm quyền duyệt ban hành.</p>`;
   }
+
 
   // ---------- PQR ----------
   function pqrList() {
@@ -648,6 +669,11 @@
       <div class="bar"><button class="btn pri" id="aisave">Lưu khoá</button><button class="btn" id="aitest">Kiểm tra khoá</button><button class="btn danger" id="aidel">Xoá khoá</button><a class="btn" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Lấy khoá ở Claude Console ↗</a></div>
       <details><summary>Cách lấy khoá API</summary><ol><li>Mở <a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a>, đăng nhập bằng email công ty (tài khoản Console khác tài khoản Claude Team).</li><li>Billing: nạp tín dụng (trả trước) và đặt giới hạn chi tiêu hằng tháng.</li><li>API keys → Create key, đặt tên "Ks Han PHATECO" → sao chép khoá (chỉ hiện một lần).</li><li>Dán vào ô trên, bấm Lưu khoá rồi Kiểm tra khoá. Không gửi khoá qua email/chat.</li></ol></details>
       <div id="aimsg"></div></div>
+    <div class="box"><h2 style="margin-top:0">Kho tri thức cho "Hỏi Ks Hàn PHATECO"</h2>
+      <p>Gói kho (.json.gz) đóng gói từ tiêu chuẩn, giáo trình IWE và tài liệu PHATECO (có bản quyền – chỉ dùng nội bộ, không có trên web công khai). Lưu trên trình duyệt máy này. Ở chế độ dùng chung, ứng dụng tự tải gói mới từ Drive <i>00_Du-lieu-ung-dung/kho-tri-thuc</i>.</p>
+      <div id="kbstat" class="mu">Đang đọc…</div>
+      <div class="bar"><label class="btn pri">Nạp tệp kho (.json.gz)<input type="file" id="kbfile" accept=".gz,.json,application/gzip,application/json" multiple hidden></label>${window.KSCloud && KSCloud.sharedFolder ? '<button class="btn" id="kbsync">Cập nhật từ Drive chung</button>' : ''}<button class="btn danger" id="kbclear">Xoá kho trên máy này</button></div>
+      <p class="mu">Tệp kho nằm ở máy anh Dũng: Tai-lieu-nguon\\_kho-tri-thuc (kho-co-ban ~2 MB; kho-mo-rong ~6 MB gồm ASME II/V/VIII/B31, nên nạp trên máy tính). Đóng gói lại: python3 Tai-lieu-nguon/_md_log/dung_kho_tri_thuc.py Tai-lieu-nguon. Trưởng phòng nạp tệp khi đang dùng thư mục chung thì tệp được tải lên Drive cho cả phòng.</p><div id="kbmsg"></div></div>
     <div class="box"><h2 style="margin-top:0">Sao lưu và khôi phục</h2><p>${window.KSCloud && KSCloud.user ? 'Dữ liệu đang được lưu trên Drive và trên máy này. Có thể sao lưu thêm' : 'Chưa đăng nhập: dữ liệu chỉ nằm trong trình duyệt của máy này. Sao lưu'} định kỳ ra tệp JSON và cất ở nơi an toàn. ${S.lastBackup ? 'Lần gần nhất: ' + fmtDate(S.lastBackup) : 'Chưa sao lưu lần nào.'}</p>
     <div class="bar"><button class="btn pri" id="bk">Sao lưu ra tệp JSON</button><button class="btn" id="rs">Khôi phục từ JSON</button><input type="file" id="rsf" accept=".json,application/json" style="display:none"></div>
     <div class="bar"><button class="btn" id="smp">Nạp lại dữ liệu mẫu</button><button class="btn danger" id="wipe">Xoá toàn bộ dữ liệu</button></div></div>
@@ -656,6 +682,20 @@
   function bindSettings() {
     const gs = $('#gsave'); if (gs) gs.onclick = () => { KSCloud.setClientId($('#gcid').value); toast('Đã lưu Client ID'); userBar(); route(); };
     const gl = $('#glogin'); if (gl) gl.onclick = login;
+    const kbShow = () => { const st = KSKB.stats(); $('#kbstat').innerHTML = st.length ? st.map(x => `<div>📚 <b>${esc(x.name)}</b>: ${x.docs} tài liệu, ${x.chunks} đoạn – đóng gói ${fmtDate(x.built)}${x.src ? ' – nguồn ' + esc(x.src) : ''}</div>`).join('') : 'Chưa nạp kho tri thức trên máy này.'; };
+    if (window.KSKB) KSKB.loadAll().then(kbShow).catch(e => { $('#kbstat').textContent = 'Lỗi: ' + e.message; });
+    $('#kbfile').onchange = async e => {
+      for (const f of e.target.files) {
+        $('#kbmsg').innerHTML = `<p class="mu">Đang nạp ${esc(f.name)}…</p>`;
+        try { const buf = await f.arrayBuffer(); const pk = await KSKB.addPack(buf, 'Tệp ' + f.name); kbShow();
+          if (KSCloud.user && KSCloud.mode === 'shared' && isApprover()) { $('#kbmsg').innerHTML = `<p class="mu">Đang tải ${esc(f.name)} lên Drive chung…</p>`; await KSCloud.kbUpload(pk.name + '.json.gz', new Blob([buf])); toast('Đã tải kho lên Drive chung cho cả phòng'); }
+          $('#kbmsg').innerHTML = `<div class="okbox">Đã nạp ${esc(pk.name)} (${pk.chunks.length} đoạn).</div>`;
+        } catch (er) { $('#kbmsg').innerHTML = `<div class="err">${esc(f.name)}: ${esc(er.message)}</div>`; }
+      }
+      e.target.value = '';
+    };
+    const ks = $('#kbsync'); if (ks) ks.onclick = async () => { if (!KSCloud.user) return uiAlert('Đăng nhập trước.'); $('#kbmsg').innerHTML = '<p class="mu">Đang kiểm tra Drive…</p>'; try { const r = await KSKB.syncDrive(); kbShow(); $('#kbmsg').innerHTML = `<div class="okbox">Drive có ${r.total || 0} gói; tải mới ${r.updated || 0}.</div>`; } catch (er) { $('#kbmsg').innerHTML = `<div class="err">${esc(er.message)}</div>`; } };
+    $('#kbclear').onclick = async () => { if (!await uiConfirm('Xoá kho tri thức trên máy này? (Không ảnh hưởng Drive)')) return; await KSKB.clear(); kbShow(); };
     $('#shset').onclick = async () => {
       const id = KSCloud.parseFolder($('#shf').value); if (!id) return uiAlert('Đường dẫn không đúng. Mở thư mục trên Google Drive và sao chép đường dẫn trên thanh địa chỉ (dạng https://drive.google.com/drive/folders/…).');
       KSCloud.setShared(id, '');
@@ -806,9 +846,55 @@
       let usr = S.settings.users.find(x => (x.email || '').toLowerCase() === u.email);
       if (!usr) { usr = { id: uid('u'), name: u.name, email: u.email, title: 'Kỹ sư Công nghệ hàn', role: 'engineer', pin: '' }; S.settings.users.push(usr); toast('Đã thêm ' + u.name + ' với vai trò Ks CNH. Trưởng phòng CNH đổi vai trò trong Cài đặt.', 6000); }
       S.settings.currentUser = usr.id; await save(); userBar(); route();
+      if (window.KSKB && KSCloud.mode === 'shared') KSKB.syncDrive().then(r => { if (r && r.updated) toast(`Đã tải ${r.updated} gói kho tri thức từ Drive chung`, 5000); }).catch(e => console.warn(e));
     } catch (e) { uiAlert(e.message); }
   }
 
+
+  // ---------- Ngữ cảnh màn hình cho "Hỏi Ks Hàn PHATECO" ----------
+  function screenContext() {
+    const h = location.hash.replace(/^#\/?/, '').split('?')[0]; const [a, b] = h.split('/');
+    const NAMES = { '': 'Tổng quan (dashboard + lưu đồ)', pqr: 'PQR', req: 'Yêu cầu dự án', wps: 'preWPS/WPS', bom: 'Dự toán vật tư', review: 'Xem xét tài liệu', rules: 'Quy tắc kiểm tra', settings: 'Cài đặt', help: 'Hướng dẫn', about: 'Giới thiệu' };
+    let out = `Trang đang mở: ${NAMES[a || ''] || a}${b ? ' / ' + b : ''}. Người dùng: ${me().name} (${ROLE[me().role] || me().role}).`;
+    const strip = o => { const c = clone(o); delete c.history; delete c.text; delete c.ocr; delete c.ai; return JSON.stringify(c).slice(0, 6000); };
+    const rec = a === 'pqr' ? S.pqrs.find(x => x.id === b) : a === 'wps' ? S.wpss.find(x => x.id === b) : a === 'req' ? S.reqs.find(x => x.id === b) : a === 'review' ? (S.reviews || []).find(x => x.id === b) : a === 'bom' ? S.boms.find(x => x.id === b) : null;
+    if (rec) out += `\nBản ghi đang xem: ${strip(rec)}`;
+    else if (document.querySelector('#app fieldset')) { const vals = [...document.querySelectorAll('#app fieldset')].map(f => (f.querySelector('legend') || {}).textContent + ': ' + [...f.querySelectorAll('label.f')].map(l => (l.querySelector('span') || {}).textContent + '=' + ((l.querySelector('input,select,textarea') || {}).value || '')).join('; ')).join('\n'); out += `\nBiểu mẫu đang nhập:\n${vals.slice(0, 5000)}`; }
+    return out;
+  }
+
+  // ---------- Cài lên máy / điện thoại + chào mừng lần đầu ----------
+  let installEvt = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; const b = $('#instbtn'); if (b) b.hidden = false; });
+  window.addEventListener('appinstalled', () => { installEvt = null; toast('Đã cài Ks Hàn PHATECO lên máy'); });
+  const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const platform = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /android/i.test(navigator.userAgent) ? 'android' : 'desktop';
+  function installHtml() {
+    const p = platform();
+    const ios = `<ol><li>Mở <b>cnh.phateco.vn</b> bằng <b>Safari</b>.</li><li>Bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên lên) ở thanh dưới.</li><li>Chọn <b>Thêm vào MH chính</b> (Add to Home Screen) → <b>Thêm</b>.</li><li>Mở ứng dụng từ biểu tượng mũ hàn vàng trên màn hình chính.</li></ol>`;
+    const and = `<ol><li>Mở <b>cnh.phateco.vn</b> bằng <b>Chrome</b>.</li><li>Bấm nút <b>Cài đặt ứng dụng</b> bên dưới, hoặc menu ⋮ → <b>Cài đặt ứng dụng</b> / <b>Thêm vào màn hình chính</b>.</li><li>Mở từ biểu tượng mũ hàn vàng trên màn hình chính.</li></ol>`;
+    const dk = `<ol><li>Mở bằng <b>Chrome</b> hoặc <b>Edge</b>.</li><li>Bấm nút <b>Cài đặt ứng dụng</b> bên dưới, hoặc biểu tượng cài đặt (màn hình có mũi tên) ở cuối thanh địa chỉ.</li><li>Ứng dụng mở trong cửa sổ riêng, có biểu tượng trên Start/Dock.</li></ol>`;
+    const T = { ios: `<div class="on"><b>📱 iPhone / iPad</b>${ios}</div>`, android: `<div class="on"><b>📱 Android</b>${and}</div>`, desktop: `<div class="on"><b>💻 Máy tính</b>${dk}</div>` };
+    const others = Object.keys(T).filter(k => k !== p).map(k => T[k].replace('class="on"', '')).join('');
+    return `<div class="tabs3 one">${T[p]}<details><summary>Hướng dẫn cho thiết bị khác</summary><div class="tabs3">${others}</div></details></div>
+      <div class="bar"><button class="btn pri" id="instbtn" ${installEvt ? '' : 'hidden'}>⬇ Cài đặt ứng dụng</button>${isStandalone() ? '<span class="b pass">Đang chạy như ứng dụng đã cài</span>' : ''}</div>
+      <p class="mu">Sau khi cài, ứng dụng chạy được cả khi mất mạng (dữ liệu trên máy); có mạng thì tự đồng bộ Drive và tự cập nhật bản mới.</p>`;
+  }
+  function bindInstall() { const b = $('#instbtn'); if (b) b.onclick = async () => { if (!installEvt) return uiAlert('Trình duyệt này chưa cho cài tự động – làm theo hướng dẫn bên trên.'); installEvt.prompt(); const r = await installEvt.userChoice; installEvt = null; b.hidden = true; if (r.outcome === 'accepted') toast('Đang cài…'); }; }
+  function welcome(force) {
+    if (!force && (localStorage.getItem('kshan-welcome') || EMBED)) return;
+    const d = document.createElement('div'); d.className = 'modal'; let step = 0;
+    const pages = [
+      `<div style="text-align:center"><img src="icon.svg" width="88" height="88" alt=""><h2>Chào mừng đến Ks Hàn PHATECO</h2><p>Trợ lý cho phòng Công nghệ hàn: quản lý PQR, so khớp yêu cầu dự án, lập và duyệt preWPS/WPS, xem xét tài liệu, dự toán vật tư hàn – mọi kết quả đều ghi điều khoản tiêu chuẩn.</p><p>Lăn tăn chỗ nào thì bấm nút <b class="qmark">?</b> ở góc dưới bên phải để <b>hỏi Ks Hàn PHATECO</b> (chụp ảnh, thả tệp được).</p></div>`,
+      `<h2>1. Cài lên điện thoại / máy tính</h2>${installHtml()}`,
+      `<h2>2. Đăng nhập và dữ liệu</h2><ul><li>Bấm <b>Đăng nhập @phateco.com</b> ở góc trên (khi quản trị đã cấu hình). Chưa đăng nhập vẫn dùng được, dữ liệu chỉ ở máy này.</li><li>Phòng dùng chung dữ liệu qua thư mục Drive công ty: mở <b>link mời</b> Trưởng phòng gửi rồi đăng nhập.</li><li>Vai trò: <b>Ks CNH</b> lập, <b>Trưởng phòng CNH</b> duyệt.</li></ul>`,
+      `<h2>3. Làm việc theo lưu đồ</h2><p>Trang <b>Tổng quan</b> có lưu đồ: Kho PQR → Yêu cầu dự án → So khớp → preWPS → Gửi duyệt → Duyệt → Ban hành → Dự toán vật tư; và luồng Xem xét tài liệu. Bấm vào từng bước để làm.</p><p>Xem chi tiết ở menu <b>Hướng dẫn</b>. Có thể mở lại phần chào mừng này ở Hướng dẫn.</p>`];
+    const draw = () => { d.innerHTML = `<div class="mbox wel" role="dialog" aria-modal="true">${pages[step]}<div class="dots">${pages.map((_, i) => `<span class="${i === step ? 'on' : ''}"></span>`).join('')}</div><div class="bar" style="justify-content:space-between"><button class="btn" id="wskip">${step === pages.length - 1 ? '' : 'Bỏ qua'}</button><span>${step ? '<button class="btn" id="wprev">Trước</button>' : ''}<button class="btn pri" id="wnext">${step === pages.length - 1 ? 'Bắt đầu' : 'Tiếp'}</button></span></div></div>`;
+      const end = () => { localStorage.setItem('kshan-welcome', '1'); d.remove(); };
+      d.querySelector('#wskip').onclick = end; d.querySelector('#wnext').onclick = () => { if (step === pages.length - 1) return end(); step++; draw(); };
+      const pv = d.querySelector('#wprev'); if (pv) pv.onclick = () => { step--; draw(); }; bindInstall(); };
+    draw(); document.body.appendChild(d);
+  }
 
   // ---------- Giới thiệu ----------
   function pageAbout() {
@@ -866,7 +952,7 @@
       if (a === 'rules') { render(pageRules()); return bindRules(); }
       if (a === 'settings') { render(pageSettings()); return bindSettings(); }
       if (a === 'about') return render(pageAbout());
-      if (a === 'help') return render(KSGuide.html({ shared: window.KSCloud && KSCloud.sharedFolder, sharedName: window.KSCloud && KSCloud.sharedName }));
+      if (a === 'help') { render(`<div class="box"><h2 style="margin-top:0">Cài ứng dụng lên điện thoại / máy tính</h2>${installHtml()}<div class="bar"><button class="btn" id="wagain">Xem lại phần chào mừng</button><button class="btn" onclick="KSAsk.open()">💬 Hỏi Ks Hàn PHATECO</button></div></div>` + KSGuide.html({ shared: window.KSCloud && KSCloud.sharedFolder, sharedName: window.KSCloud && KSCloud.sharedName })); bindInstall(); $('#wagain').onclick = () => welcome(true); return; }
       render('<p>Không có trang này.</p>');
     } catch (e) { console.error(e); render(`<div class="err">Lỗi hiển thị: ${esc(e.message)}</div>`); }
   }
@@ -880,7 +966,10 @@
     if (EMBED) { const bn = document.createElement('div'); bn.className = 'warn'; bn.style.margin = '0'; bn.style.borderRadius = '0'; bn.textContent = 'BẢN XEM MẪU – dữ liệu giả định, chỉ lưu trên trình duyệt của người xem. Xuất Word/PDF/CSV, in và chạy offline chỉ có ở bản trên máy.'; document.body.insertBefore(bn, document.body.firstChild); }
     userBar(); window.addEventListener('hashchange', route); route();
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { });
-    window.KSApp = { get state() { return S; }, save, route };
+    window.KSApp = { get state() { return S; }, save, route, context: screenContext };
+    if (window.KSAsk) KSAsk.mount();
+    if (window.KSKB) KSKB.loadAll().catch(() => { });
+    setTimeout(() => welcome(false), 400);
   }
   init();
 })();

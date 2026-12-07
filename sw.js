@@ -1,6 +1,6 @@
 // Mạng trước, bộ nhớ đệm khi offline: bản mới luôn được dùng khi có mạng.
-const CACHE = 'kshan-v9';
-const FILES = ['./', './index.html', './src/app.css', './src/core.js', './src/io.js', './src/docx.js', './src/review.js', './src/extract.js', './src/store.js', './src/config.js', './src/sync.js', './src/cloud.js', './src/guide.js', './src/ai.js', './src/app.js', './data/sample.js', './icon.svg', './icon-192.png', './icon-512.png', './icon-180.png', './manifest.webmanifest'];
+const CACHE = 'kshan-v10';
+const FILES = ['./', './index.html', './src/app.css', './src/core.js', './src/io.js', './src/docx.js', './src/review.js', './src/extract.js', './src/store.js', './src/config.js', './src/sync.js', './src/cloud.js', './src/guide.js', './src/ai.js', './src/kb.js', './src/ask.js', './src/app.js', './data/sample.js', './icon.svg', './icon-192.png', './icon-512.png', './icon-180.png', './icon-maskable-512.png', './manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {

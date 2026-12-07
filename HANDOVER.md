@@ -88,3 +88,11 @@ Dùng trong hạn mức sẵn có của phiên, không mua thêm. Ước tính �
 - src/guide.js + trang #/help: hướng dẫn sử dụng, chế độ dữ liệu, thiết lập dùng chung, cây thư mục Drive (01_PQR … 09_Luu-tru, mẫu dự án), quy ước đặt tên.
 - Kiểm thử: tests/sync.test.js (9), tests/e2e/shared.js (14, giả lập Google/Drive, 2 người dùng).
 - Vẫn cần Google OAuth Client ID (Internal, origin https://cnh.phateco.vn) để dùng thực tế.
+
+## Bản 0.5 (07/12/2026) – Tổng quan + lưu đồ, Hỏi Ks Hàn PHATECO, cài điện thoại
+- Tổng quan (pageHome): thẻ số liệu, "Việc của bạn" (chờ duyệt / bị trả lại / nháp), hoạt động gần đây, lưu đồ bấm được (A. lập WPS 8 bước theo vai trò Ks CNH / Trưởng phòng CNH / ứng dụng; B. xem xét tài liệu; C. khi lăn tăn).
+- Nút "?" (src/ask.js) – Hỏi Ks Hàn PHATECO: Claude claude-opus-5-5 gọi thẳng từ trình duyệt bằng khoá trên máy; công cụ client `tra_kho_tri_thuc` (tìm trong kho trên máy + quy tắc + PQR/WPS của ứng dụng) và `web_search_20260318`; xử lý tool_use/pause_turn (tối đa 10 vòng). Gửi kèm ngữ cảnh màn hình đang mở (KSApp.context). Đính kèm: chụp ảnh (camera), ảnh (thu ≤1568 px), PDF (document), Excel/Word/văn bản (đọc chữ trên máy). Lịch sử gửi gọn (câu hỏi + câu trả lời).
+- Kho tri thức (src/kb.js): gói .json.gz đóng gói bằng tools/dung_kho_tri_thuc.py (bản chạy trên máy: Tai-lieu-nguon/_md_log/), kết quả ở Tai-lieu-nguon/_kho-tri-thuc (kho-co-ban 1,8 MB/5.782 đoạn; kho-mo-rong 6,4 MB/17.017 đoạn). KHÔNG đưa lên GitHub (bản quyền). Nạp ở Cài đặt → Kho tri thức; chế độ dùng chung: Trưởng phòng nạp thì tự tải lên Drive 00_Du-lieu-ung-dung/kho-tri-thuc, máy khác tự tải về khi đăng nhập. Tìm kiếm: bỏ dấu, mã điều khoản nặng ký, từ điển Việt→Anh.
+- PWA: manifest có id/scope/maskable icon; nút "Cài đặt ứng dụng" (beforeinstallprompt); chào mừng 4 bước lần đầu vào (tự nhận iPhone/Android/máy tính), xem lại ở Hướng dẫn.
+- Kiểm thử: tests/e2e/ask.js (16, giả lập API Anthropic), tests/e2e/shared.js (14).
+- Chưa thử với API thật từ container (không có khoá) – lần đầu anh Dũng hỏi thật nên kiểm tra.

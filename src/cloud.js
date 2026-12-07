@@ -149,6 +149,24 @@
     backupDay = day;
   }
 
+
+  // ---- kho tri thức trên Drive chung: 00_Du-lieu-ung-dung/kho-tri-thuc/*.json.gz ----
+  const KB_DIR = 'kho-tri-thuc';
+  async function kbDir() { return (await mkdir(await findFolder(), KB_DIR)).id; }
+  async function kbList() {
+    const dir = await kbDir();
+    const j = await json(`${D}?q=${q(`'${dir}' in parents and trashed=false`)}&fields=files(id,name,size,modifiedTime)&${ALL}&corpora=allDrives&pageSize=50`, null, 'Không đọc được thư mục kho tri thức');
+    return (j.files || []).filter(f => /\.json(\.gz)?$/i.test(f.name));
+  }
+  async function kbDownload(id) { const r = await api(`${D}/${id}?alt=media&${ALL}`); if (!r.ok) throw new Error('Không tải được kho tri thức (' + r.status + ')'); return r.arrayBuffer(); }
+  async function kbUpload(name, blob) {
+    const dir = await kbDir(); const old = await findChild(dir, name);
+    const md = old ? {} : { name, parents: [dir] };
+    const fd = new FormData(); fd.append('metadata', new Blob([JSON.stringify(md)], { type: 'application/json' })); fd.append('file', blob);
+    const url = (old ? `https://www.googleapis.com/upload/drive/v3/files/${old.id}?` : 'https://www.googleapis.com/upload/drive/v3/files?') + `uploadType=multipart&fields=id&${ALL}`;
+    await json(url, { method: old ? 'PATCH' : 'POST', body: fd }, 'Không tải kho tri thức lên Drive được');
+  }
+
   // ---- tạo cây thư mục chuẩn trong thư mục chung ----
   async function upText(parent, name, text) {
     if (await findChild(parent, name)) return false;
@@ -175,7 +193,7 @@
   }
 
   root.KSCloud = {
-    DOMAIN, signIn, signOut, load, save, pull, changed, makeTree, checkShared, parseFolder,
+    DOMAIN, signIn, signOut, load, save, pull, changed, makeTree, checkShared, parseFolder, kbList, kbDownload, kbUpload,
     get user() { return user; }, get clientId() { return clientId(); }, setClientId: v => setCfg({ clientId: String(v || '').trim() }),
     get lastEmail() { return cfg().email || ''; },
     get sharedFolder() { return shared(); }, get sharedName() { return cfg().sharedName || ''; },

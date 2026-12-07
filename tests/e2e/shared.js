@@ -24,7 +24,7 @@ async function handle(route, who) {
   }
   return send({ error: { message: 'unhandled ' + m + ' ' + u.pathname } }, 400);
 }
-const fakeGis = `window.google = { accounts: { oauth2: { initTokenClient: o => ({ requestAccessToken: () => setTimeout(() => o.callback({ access_token: 'tok', expires_in: 3600 }), 10) }), revoke: () => {} } } };`;
+const fakeGis = `try{localStorage.setItem('kshan-welcome','1')}catch(e){} window.google = { accounts: { oauth2: { initTokenClient: o => ({ requestAccessToken: () => setTimeout(() => o.callback({ access_token: 'tok', expires_in: 3600 }), 10) }), revoke: () => {} } } };`;
 async function mkUser(b, who) {
   const ctx = await b.newContext(); await ctx.addInitScript(fakeGis);
   await ctx.route(/googleapis\.com/, r => handle(r, who));
