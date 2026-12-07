@@ -2,7 +2,7 @@
 
 Ứng dụng web (chạy offline) giúp kỹ sư hàn: quản lý PQR, so khớp yêu cầu dự án với kho PQR theo ASME IX, lập preWPS/WPS có kiểm tra dải áp dụng và luồng duyệt, xuất Word/PDF, dự toán vật tư hàn, **xem xét tài liệu PQR/WPS/chứng chỉ thợ từ ảnh chụp, PDF, Word, Excel** (OCR chạy trong trình duyệt).
 
-**Bản mẫu:** https://nguyenducdungvn.github.io/ks-han-phateco/ (dữ liệu giả định; mỗi người xem có dữ liệu riêng trong trình duyệt của mình).
+**Bản mẫu:** https://cnh.phateco.vn/ (dữ liệu giả định; mỗi người xem có dữ liệu riêng trong trình duyệt của mình).
 
 - Chạy trên máy: mở `index.html` bằng Chrome/Edge, hoặc `npx http-server` trong thư mục này.
 - Kiểm thử: `node tests/core.test.js` và `node tests/io.test.js`, `node tests/review.test.js`.
