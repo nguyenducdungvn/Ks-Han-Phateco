@@ -157,3 +157,10 @@ div.fstep{cursor:default}
 .flash .fe{font-size:22px;font-weight:700}.flash .fv{font-size:22px;font-weight:700;color:var(--ok)}
 .ro .btn{text-align:left}
 @media (max-width:760px){.lesson table{display:block;overflow-x:auto;max-width:100%}}
+
+/* Hồ sơ WPS/PQR */
+details.box>summary{cursor:pointer;font-size:16px;padding:2px 0}
+details.box[open]>summary{margin-bottom:10px}
+table.dt input{padding:4px 6px;font-size:13px}
+.f.chk{display:flex;align-items:center;gap:6px;flex-direction:row}
+.f.chk input{width:auto}

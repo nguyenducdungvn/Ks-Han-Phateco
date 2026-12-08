@@ -44,7 +44,7 @@
       settings: { company: 'CÔNG TY PHATECO', address: '', logo: '', counters: {}, users: [
         { id: 'u-eng', name: 'Ks CNH (mẫu)', role: 'engineer', title: 'Kỹ sư Công nghệ hàn', pin: '', email: '' },
         { id: 'u-qa', name: 'Trưởng phòng CNH (mẫu)', role: 'approver', title: 'Trưởng phòng Công nghệ hàn', pin: '', email: '' }], currentUser: 'u-eng' },
-      pqrs: [], reqs: [], wpss: [], boms: [], reviews: [], rules: {}, factors: null };
+      pqrs: [], reqs: [], wpss: [], boms: [], reviews: [], dossiers: [], rules: {}, factors: null };
   }
   function loadSample(st) {
     const sm = window.KSSample;
@@ -239,9 +239,11 @@
       <h3>A. Lập WPS cho dự án</h3>
       <div class="frow">${step(1, '#/pqr', '📁', 'Kho PQR', 'Nhập PQR hiện có (tay/CSV), tệp gốc để Drive 01_PQR', 'eng')}${arrow}${step(2, '#/req/new', '📝', 'Yêu cầu dự án', 'Vật liệu, chiều dày, quá trình, va đập, PWHT, tiêu chuẩn/đăng kiểm', 'eng')}${arrow}${step(3, '#/req', '🔎', 'So khớp PQR', 'Ứng dụng kiểm dải chứng nhận theo điều khoản, chỉ ra chỗ không đạt', 'sys')}${arrow}${step(4, '#/wps', '🧾', 'Lập preWPS', 'Từ PQR đáp ứng; thiếu PQR → lập kế hoạch thử PQR mới', 'eng')}</div>
       <div class="frow">${step(5, '#/wps', '📤', 'Gửi duyệt', 'Ks CNH gửi; người duyệt phải khác người lập', 'eng')}${arrow}${step(6, '#/wps', '✅', 'Duyệt / trả lại', 'Trưởng phòng CNH duyệt hoặc trả lại kèm lý do (quay lại bước 4)', 'apr')}${arrow}${step(7, '#/wps', '🏁', 'Ban hành WPS', 'Xuất Word/PDF, ký, lưu Drive 02_WPS và 04_Du-an', 'apr')}${arrow}${step(8, '#/bom/new', '📦', 'Dự toán vật tư', 'Danh mục mối hàn → que/dây/thuốc cần mua', 'eng')}</div>
-      <h3>B. Xem xét tài liệu nhận từ khách hàng / nhà thầu phụ</h3>
+      <h3>B. Chứng nhận quy trình mới (thử PQR) – hồ sơ WPS/PQR</h3>
+      <div class="frow">${step(1, '#/dossier/new', '🧪', 'pWPS + kế hoạch thử', 'Spec, vật liệu, chứng chỉ 3.1; pWPS được duyệt trước khi hàn', 'eng')}${arrow}${step(2, '#/dossier', '🔥', 'Hàn mẫu, ghi nhật ký', 'Từng lượt: A, V, dài, thời gian, nhiệt độ, mã thợ; TPI chứng kiến', 'eng')}${arrow}${step(3, '#/dossier', '🔬', 'VT, NDT, thử cơ lý', 'NDT sau ≥ 24 h; nhập kết quả thử', 'eng')}${arrow}${step(4, '#/dossier', '📐', 'PCS + đánh giá F101', 'Ứng dụng tính phạm vi WPS và so kết quả thử với App.C', 'sys')}${arrow}${step(5, '#/dossier', '📚', 'Đóng hồ sơ, trình ký', 'Danh mục mục 0–12, xuất Word; PHATECO, nhà thầu, TPI, CA ký', 'apr')}</div>
+      <h3>C. Xem xét tài liệu nhận từ khách hàng / nhà thầu phụ</h3>
       <div class="frow">${step(1, '#/review/new', '📷', 'Thả / chụp tài liệu', 'PQR, WPS, chứng chỉ thợ (PDF, ảnh, Excel)', 'eng')}${arrow}${step(2, '#/review/new', '🤖', 'Đọc và đối chiếu', 'OCR + bộ quy tắc; nhờ AI Claude nhận xét thêm', 'sys')}${arrow}${step(3, '#/review', '🗂', 'Báo cáo xem xét', 'Xuất Word, lưu Drive 04_Du-an/…/04_Xem-xet-tai-lieu', 'eng')}${arrow}${step(4, '#/review', '✍️', 'Kết luận', 'Người có thẩm quyền quyết định chấp nhận / yêu cầu sửa', 'apr')}</div>
-      <h3>C. Khi lăn tăn</h3>
+      <h3>D. Khi lăn tăn</h3>
       <div class="frow">${step('?', 'javascript:KSAsk.open()', '💬', 'Hỏi Ks Hàn PHATECO', 'Tra kho tri thức nội bộ → nguồn tin cậy trên mạng → gợi ý xử lý; chụp ảnh/thả tệp để hỏi', 'sys')}${arrow}${step('i', '#/help', '📘', 'Hướng dẫn', 'Cách dùng, dữ liệu, cây thư mục Drive chung', 'sys')}</div>
     </div>
     ${serviceFlows()}
@@ -950,6 +952,78 @@
     <p class="mu">Thư viện mã nguồn mở dùng trong ứng dụng: Tesseract.js (Apache-2.0), pdf.js (Apache-2.0), SheetJS Community Edition (Apache-2.0).</p></div>`;
   }
 
+  // ---------- Hồ sơ WPS/PQR (DNV-ST-F101) ----------
+  const DX = window.KSDossier;
+  const getP = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
+  const setP = (o, p, v) => { const ks = p.split('.'); let a = o; ks.slice(0, -1).forEach((k, i) => { if (a[k] == null) a[k] = /^\d+$/.test(ks[i + 1]) ? [] : {}; a = a[k]; }); a[ks[ks.length - 1]] = v; };
+  const SEV = { error: ['fail', 'Không đạt'], warn: ['missing', 'Cần xem'], pass: ['pass', 'Đạt'], info: ['grey', 'Lưu ý'] };
+  function dossierList() {
+    const L = S.dossiers || [];
+    return `<h1>Hồ sơ WPS/PQR</h1><p class="mu">Một bộ hồ sơ chứng nhận quy trình hàn đường ống theo DNV-ST-F101: danh mục hồ sơ, nhật ký lượt hàn, bảng tính thông số (PCS) và đánh giá kết quả thử. Số liệu thật của dự án chỉ lưu trên máy và Drive công ty.</p>
+    <div class="bar"><a class="btn pri" href="#/dossier/new">+ Hồ sơ mới</a><a class="btn" href="#/dossier/new?sample=1">+ Hồ sơ mẫu (giả định)</a></div>
+    <div class="box scroll"><table><tr><th>Số hồ sơ</th><th>Dự án</th><th>Vật liệu</th><th>Danh mục</th><th>Kết quả thử</th></tr>${L.map(d => { const c = DX.contents(d), t = DX.checkTests(d);
+      return `<tr class="click" data-href="#/dossier/${d.id}"><td><b>${esc(d.no)}</b> Rev.${esc(d.rev || 0)} ${d.assumed ? '<span class="b missing">Giả định</span>' : ''}</td><td>${esc(d.project || '')}</td><td>${esc((d.matA || {}).spec || '')}<br><span class="mu">${esc((d.matB || {}).spec || '')}</span></td><td>${c.filter(x => x.have).length}/${c.length}</td><td>${t.sum.error ? `<span class="b fail">${t.sum.error} không đạt</span> ` : ''}${t.sum.warn ? `<span class="b missing">${t.sum.warn} cần xem</span>` : ''}${!t.sum.error && !t.sum.warn && t.sum.pass ? '<span class="b pass">Đạt</span>' : ''}</td></tr>`; }).join('') || '<tr><td colspan="5" class="mu">Chưa có hồ sơ. Bấm “Hồ sơ mẫu” để xem ví dụ (số liệu bịa, chỉ để minh hoạ).</td></tr>'}</table></div>`;
+  }
+  function dIn(d, k, label, o = {}) {
+    const v = getP(d, k);
+    if (o.check) return `<label class="f chk"><input type="checkbox" data-k="${k}" ${v ? 'checked' : ''}> <span>${label}</span></label>`;
+    return `<label class="f"><span>${label}</span><input data-k="${k}" value="${esc(v === undefined || v === null ? '' : v)}" ${o.num ? 'inputmode="decimal"' : ''} ${o.ph ? `placeholder="${esc(o.ph)}"` : ''}></label>`;
+  }
+  // bảng sửa được: cols [[field, label, width]]
+  function dTable(d, path, cols, addLabel) {
+    const rows = getP(d, path) || [];
+    return `<div class="scroll"><table class="dt"><tr><th>#</th>${cols.map(c => `<th>${c[1]}</th>`).join('')}<th></th></tr>${rows.map((r, i) => `<tr><td class="mu">${i + 1}</td>${cols.map(([f, , w, t]) => `<td>${t === 'check' ? `<input type="checkbox" data-k="${path}.${i}.${f}" ${r[f] ? 'checked' : ''}>` : `<input data-k="${path}.${i}.${f}" value="${esc(r[f] === undefined ? '' : r[f])}" style="width:${w || 70}px">`}</td>`).join('')}<td><button type="button" class="btn sm danger" data-drow="${path}.${i}">×</button></td></tr>`).join('')}</table></div>
+    <button type="button" class="btn sm" data-dadd="${path}">+ ${addLabel}</button>`;
+  }
+  const RUNC = [['pass', 'Lượt', 60], ['process', 'Quá trình', 55], ['dia', 'Ø mm', 45], ['cls', 'Phân loại', 95], ['pol', 'Cực', 50], ['amin', 'A min', 50], ['amax', 'A max', 50], ['vmin', 'V min', 45], ['vmax', 'V max', 45], ['len', 'Dài mm', 55], ['time', 'Thời gian s', 60], ['ipt', 'T° giữa lớp', 55], ['welder', 'Mã thợ', 55]];
+  const TCOL = {
+    tt: [[['id', 'Mẫu', 60], ['rm', 'Rm MPa', 60], ['loc', 'Vị trí đứt', 110]], 'Kéo ngang mối hàn', 'mẫu kéo ngang'],
+    aw: [[['id', 'Mẫu', 60], ['rp', 'Rt0,5 MPa', 65], ['rm', 'Rm MPa', 60], ['a', 'A %', 50]], 'Kéo kim loại đắp (all-weld)', 'mẫu kéo đắp'],
+    taw: [[['id', 'Mẫu', 60], ['rp', 'Rt0,5 MPa', 65], ['rm', 'Rm MPa', 60], ['a', 'A %', 50]], 'Kéo ngang kim loại đắp', 'mẫu kéo ngang đắp'],
+    bend: [[['id', 'Mẫu', 50], ['type', 'Kiểu uốn', 90], ['defect', 'Khuyết tật hở lớn nhất mm', 70], ['result', 'Kết quả', 70]], 'Uốn', 'mẫu uốn'],
+    cvn: [[['pos', 'Vị trí (WM/FL/FL+2/FL+5)', 70], ['side', 'Phía / lớp', 60], ['temp', 'T °C', 45], ['v1', 'J 1', 45], ['v2', 'J 2', 45], ['v3', 'J 3', 45]], 'Va đập Charpy (mỗi dòng 1 bộ 3 mẫu)', 'bộ Charpy'],
+    hv: [[['id', 'Mẫu', 50], ['max', 'HV10 lớn nhất', 65], ['full', 'Có sơ đồ + đủ điểm', 0, 'check']], 'Độ cứng', 'mẫu độ cứng'],
+    macro: [[['id', 'Mẫu', 50], ['note', 'Nhận xét', 180], ['seam', 'Qua mối dọc', 0, 'check']], 'Macro', 'mẫu macro']
+  };
+  function dossierCalc(d) {
+    const p = DX.pcs(d), st = p.stats, iss = DX.logIssues(d), t = DX.checkTests(d), c = DX.contents(d);
+    return {
+      log: `<table><tr><th>Nhóm lượt</th><th>Số lượt</th><th>Ø</th><th>A</th><th>V</th><th>Tốc độ mm/ph</th><th>Nhiệt lượng kJ/mm</th><th>Thợ</th></tr>${st.groups.map(g => `<tr><td><b>${esc(g.group)}</b></td><td>${g.n}</td><td>${esc(g.dia)}</td><td>${n2(g.amin, 0)}–${n2(g.amax, 0)}</td><td>${n2(g.vmin, 1)}–${n2(g.vmax, 1)}</td><td>${n2(g.smin, 0)}–${n2(g.smax, 0)}</td><td><b>${n2(g.himin, 2)}–${n2(g.himax, 2)}</b></td><td>${esc(g.welders)}</td></tr>`).join('') || '<tr><td colspan="8" class="mu">Chưa có lượt hàn.</td></tr>'}</table>
+        <p class="mu">Tốc độ = chiều dài ÷ thời gian. Nhiệt lượng = k × V × A × 60 ÷ (tốc độ × 1000), k mặc định 1.</p>${iss.map(x => `<div class="${x.sev === 'error' ? 'err' : 'warn'}">${esc(x.text)}</div>`).join('')}`,
+      pcs: `<table><tr><th>Thông số</th><th>PQR</th><th>F101 cho phép</th><th>WPS áp dụng</th><th>Căn cứ</th></tr>${p.rows.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.pqr)}</td><td>${esc(x.f101)}</td><td><b>${esc(x.wps)}</b></td><td class="mu">${esc(x.basis)}${x.ref ? '<br>DNV-ST-F101 (2021) ' + esc(x.ref) : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="mu">Nhập chiều dày, đường kính, vật liệu và lượt hàn để tính.</td></tr>'}</table>
+        ${p.assumed.map(a => `<div class="warn">${esc(a)}</div>`).join('')}<p class="mu">WPS lấy phạm vi hẹp hơn giữa F101 và spec dự án. Biến số khác của Table C-3 (quá trình, vật liệu hàn, khí, tư thế, hướng hàn…) xem quy tắc P-F101.</p>`,
+      chk: `<p>${t.sum.error ? `<span class="b fail">${t.sum.error} không đạt</span> ` : ''}${t.sum.warn ? `<span class="b missing">${t.sum.warn} cần xem</span> ` : ''}<span class="b pass">${t.sum.pass} đạt</span> <span class="mu">Yêu cầu: Rm ≥ ${n2(t.smts, 0)} MPa; Charpy TB ≥ ${n2(t.kvA, 0)} J, đơn lẻ ≥ ${n2(t.kvM, 0)} J.</span></p>
+        <table><tr><th>Mức</th><th>Nội dung</th><th>Điều khoản</th></tr>${t.items.map(x => `<tr><td><span class="b ${SEV[x.sev][0]}">${SEV[x.sev][1]}</span></td><td>${esc(x.text)}</td><td class="mu">${esc(x.ref)}</td></tr>`).join('') || '<tr><td colspan="3" class="mu">Chưa có kết quả thử.</td></tr>'}</table>`,
+      cnt: `${c.filter(x => x.have).length}/${c.length}`
+    };
+  }
+  function dossierPage(d) {
+    const c = DX.contents(d);
+    const sec = (id, title, body, open) => `<details class="box" ${open ? 'open' : ''} id="${id}"><summary><b>${title}</b></summary>${body}</details>`;
+    return `<h1>Hồ sơ ${esc(d.no || 'mới')} <span class="mu">Rev.${esc(d.rev || 0)}</span> ${d.assumed ? '<span class="b missing">Có thông tin giả định</span>' : ''}</h1>
+    <div class="bar"><button class="btn pri" id="dsave">Lưu</button><button class="btn" id="ddoc">Xuất Word</button>${d.id && (S.dossiers || []).some(x => x.id === d.id) ? '<button class="btn danger" id="ddel">Xoá</button>' : ''}<a class="btn" href="#/dossier">Đóng</a></div>
+    ${sec('d1', '1. Thông tin chung và vật liệu', `<div class="fg">${dIn(d, 'no', 'Số WPS (gốc đánh số cả bộ)', { ph: 'PTC-WPS-DNV-001' })}${dIn(d, 'rev', 'Rev.', { num: 1 })}${dIn(d, 'project', 'Dự án')}${dIn(d, 'owner', 'Chủ đầu tư')}${dIn(d, 'contractor', 'Nhà thầu')}${dIn(d, 'code', 'Tiêu chuẩn', { ph: 'DNV-ST-F101 (2021)' })}${dIn(d, 'spec.name', 'Spec dự án')}${dIn(d, 'purpose', 'Mục đích / loại mối')}${dIn(d, 'position', 'Tư thế, hướng hàn')}${dIn(d, 'od', 'OD (mm)', { num: 1 })}${dIn(d, 't', 'Chiều dày t (mm)', { num: 1 })}${dIn(d, 'tmin', 'Nhiệt độ thiết kế tối thiểu Tmin (°C)', { num: 1 })}${dIn(d, 'preheat', 'Nung sơ bộ PQR (°C)', { num: 1 })}${dIn(d, 'iptMax', 'Giữa lớp tối đa PQR (°C) – trống = lấy từ nhật ký', { num: 1 })}${dIn(d, 'k', 'Hệ số hiệu suất k – trống = 1', { num: 1 })}${dIn(d, 'mandrel', 'Đường kính chày uốn (mm)', { num: 1 })}${dIn(d, 'labMethod', 'Phương pháp thử ghi trên báo cáo')}</div>
+      <div class="fg">${dIn(d, 'sour', 'Môi trường có H2S (sour)', { check: 1 })}${dIn(d, 'cra', 'Vật liệu CRA', { check: 1 })}${dIn(d, 'eca', 'Có làm ECA', { check: 1 })}${dIn(d, 'strainHigh', 'Biến dạng ≥ 0,4%', { check: 1 })}${dIn(d, 'longSeam', 'Ống có mối hàn dọc', { check: 1 })}${dIn(d, 'assumed', 'Hồ sơ có thông tin giả định', { check: 1 })}</div>
+      <h3>Spec dự án (để trống nếu theo F101)</h3><div class="fg">${dIn(d, 'spec.hiTol', 'Dung sai nhiệt lượng ±%', { num: 1, ph: 'F101: 15 hoặc 10' })}${dIn(d, 'spec.thkLo', 'Chiều dày dưới (× t)', { num: 1, ph: '0.75' })}${dIn(d, 'spec.thkHi', 'Chiều dày trên (× t)', { num: 1, ph: '1.5' })}${dIn(d, 'spec.ceInc', 'CE tăng tối đa', { num: 1, ph: '0.03' })}${dIn(d, 'kvAvg', 'Charpy TB yêu cầu (J) – trống = Table 7-5', { num: 1 })}${dIn(d, 'kvMin', 'Charpy đơn lẻ (J)', { num: 1 })}</div>
+      ${['matA', 'matB'].map((m, i) => `<h3>Vật liệu ${i ? 'B' : 'A'}</h3><div class="fg">${dIn(d, m + '.spec', 'Tiêu chuẩn, mác')}${dIn(d, m + '.heat', 'Heat / lot')}${dIn(d, m + '.smys', 'SMYS (MPa)', { num: 1 })}${dIn(d, m + '.smts', 'SMTS (MPa) – trống = Table 7-5', { num: 1 })}${dIn(d, m + '.pcmCert', 'Pcm ghi trên hồ sơ', { num: 1 })}</div><div class="fg">${['C', 'Si', 'Mn', 'Cr', 'Mo', 'Ni', 'Cu', 'V', 'B'].map(e => dIn(d, m + '.chem.' + e, e + ' %', { num: 1 })).join('')}</div>`).join('')}`, !d.id)}
+    ${sec('d2', `2. Danh mục hồ sơ <span class="mu" id="dcnt">${c.filter(x => x.have).length}/${c.length}</span>`, `<div class="scroll"><table><tr><th>Mục</th><th>Tài liệu</th><th>Số tài liệu</th><th>Bên lập</th><th>Đã có</th><th>Ghi chú</th></tr>${c.map(x => `<tr><td>${x.i}</td><td>${esc(x.title)}${x.ref ? `<br><span class="mu">DNV-ST-F101 ${esc(x.ref)}</span>` : ''}</td><td><input data-k="docs.${x.k}.no" value="${esc(x.no)}" style="width:210px"></td><td class="mu">${esc(x.by)}</td><td><input type="checkbox" data-k="docs.${x.k}.have" ${x.have ? 'checked' : ''}></td><td><input data-k="docs.${x.k}.note" value="${esc(x.note)}" style="width:160px"></td></tr>`).join('')}</table></div><p class="mu">Số tài liệu tự sinh từ số WPS; sửa được từng dòng. Thứ tự đóng tập: bìa → WPS → PCS → pWPS → PQR → nhật ký → VT → NDT → phòng thí nghiệm → chứng chỉ.</p>`, true)}
+    ${sec('d3', '3. Thợ hàn và nhật ký lượt hàn', `<p class="mu">Chỉ ghi mã thợ (stamp), không ghi số CMND/CCCD.</p>${dTable(d, 'welders', [['stamp', 'Mã thợ', 70], ['name', 'Họ tên', 150]], 'Thêm thợ')}<h3>Nhật ký</h3>${dTable(d, 'runs', RUNC, 'Thêm lượt')}<h3>Tổng hợp</h3><div class="scroll" id="dlog"></div>`, true)}
+    ${sec('d4', '4. Bảng tính thông số (PCS) → phạm vi WPS', '<div class="scroll" id="dpcs"></div>', true)}
+    ${sec('d5', '5. Kết quả thử', Object.keys(TCOL).map(k => `<h3>${TCOL[k][1]}</h3>${dTable(d, 'tests.' + k, TCOL[k][0], 'Thêm ' + TCOL[k][2])}`).join(''), false)}
+    ${sec('d6', '6. Đánh giá kết quả thử theo DNV-ST-F101 (2021) App.C', '<div class="scroll" id="dchk"></div>', true)}`;
+  }
+  function bindDossier(d) {
+    const upd = () => { const r = dossierCalc(d); $('#dlog').innerHTML = r.log; $('#dpcs').innerHTML = r.pcs; $('#dchk').innerHTML = r.chk; const ct = $('#dcnt'); if (ct) ct.textContent = r.cnt; };
+    const rer = () => { const open = [...document.querySelectorAll('details.box')].map(x => x.open); render(dossierPage(d)); document.querySelectorAll('details.box').forEach((x, i) => { if (open[i] !== undefined) x.open = open[i]; }); bindDossier(d); };
+    document.querySelectorAll('[data-k]').forEach(el => el.onchange = () => { setP(d, el.dataset.k, el.type === 'checkbox' ? el.checked : el.value.trim()); upd(); });
+    document.querySelectorAll('[data-dadd]').forEach(b => b.onclick = () => { const p = b.dataset.dadd; const a = getP(d, p) || []; const last = a[a.length - 1] || {}; const n = {}; if (p === 'runs') ['process', 'dia', 'cls', 'pol', 'welder'].forEach(k => n[k] = last[k] || ''); a.push(n); setP(d, p, a); rer(); });
+    document.querySelectorAll('[data-drow]').forEach(b => b.onclick = () => { const ks = b.dataset.drow.split('.'); const i = +ks.pop(); const a = getP(d, ks.join('.')); a.splice(i, 1); rer(); });
+    $('#dsave').onclick = async () => { if (!d.no) return toast('Nhập số WPS trước'); S.dossiers = S.dossiers || []; if (!d.id) { d.id = uid('dos'); d.createdBy = me().name; } const i = S.dossiers.findIndex(x => x.id === d.id); if (i < 0) S.dossiers.push(d); else S.dossiers[i] = d; hist(d, 'Lưu hồ sơ'); await save(); toast('Đã lưu hồ sơ'); if (location.hash !== '#/dossier/' + d.id) go('#/dossier/' + d.id); };
+    $('#ddoc').onclick = () => { const name = (d.no || 'ho-so').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '_Rev' + (d.rev || 0) + '_ho-so.docx'; download(name, KSDocx.build(DX.docBlocks(d, S.settings.company)), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); };
+    const dl = $('#ddel'); if (dl) dl.onclick = async () => { if (!await uiConfirm('Xoá hồ sơ ' + d.no + '?')) return; S.dossiers = S.dossiers.filter(x => x.id !== d.id); await save(); go('#/dossier'); };
+    upd();
+  }
+
   // ---------- router ----------
   function render(html) { $('#app').innerHTML = html; document.querySelectorAll('tr.click').forEach(tr => tr.onclick = e => { if (e.target.closest('a,button,input')) return; go(tr.dataset.href); }); }
   function route() {
@@ -991,6 +1065,12 @@
         if (!b) return render(reviewList());
         let rv; if (b === 'new') rv = { fields: null, text: '' }; else { rv = (S.reviews || []).find(x => x.id === b); if (!rv) return render('<p>Không tìm thấy.</p>'); rv = clone(rv); }
         render(reviewPage(rv)); return bindReview(rv);
+      }
+      if (a === 'dossier') {
+        if (!b) return render(dossierList());
+        let dd; if (b === 'new') { dd = q.get('sample') ? DX.sample() : { no: '', rev: 0, code: 'DNV-ST-F101 (2021)', spec: {}, matA: { chem: {} }, matB: { chem: {} }, welders: [], runs: [{}], tests: {}, docs: {} }; }
+        else { dd = (S.dossiers || []).find(x => x.id === b); if (!dd) return render('<p>Không tìm thấy hồ sơ.</p>'); dd = clone(dd); }
+        render(dossierPage(dd)); return bindDossier(dd);
       }
       if (a === 'rules') { render(pageRules()); return bindRules(); }
       if (a === 'settings') { render(pageSettings()); return bindSettings(); }
