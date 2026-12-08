@@ -113,3 +113,12 @@ input[type=file]{max-width:100%}
 
 [hidden]{display:none!important}
 .tabs3 details{grid-column:1/-1}.tabs3 details .tabs3{margin-top:6px}
+.fstep.ext{border-left-color:#8a94a6}
+div.fstep{cursor:default}
+.fsvc{margin:10px 0;border-top:1px solid var(--bd);padding-top:6px}
+.fsvc>summary{cursor:pointer;font-weight:700;font-size:16px;padding:6px 0}
+.flad{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
+.flad b{min-width:210px}
+.flad span{border:1px solid var(--bd);border-radius:99px;padding:2px 10px;background:var(--card);font-size:13px}
+.flad i{color:var(--mu);font-style:normal}
+.fproc{margin-top:10px}

@@ -96,3 +96,7 @@ Dùng trong hạn mức sẵn có của phiên, không mua thêm. Ước tính �
 - PWA: manifest có id/scope/maskable icon; nút "Cài đặt ứng dụng" (beforeinstallprompt); chào mừng 4 bước lần đầu vào (tự nhận iPhone/Android/máy tính), xem lại ở Hướng dẫn.
 - Kiểm thử: tests/e2e/ask.js (16, giả lập API Anthropic), tests/e2e/shared.js (14).
 - Chưa thử với API thật từ container (không có khoá) – lần đầu anh Dũng hỏi thật nên kiểm tra.
+
+## Bản 0.6 (08/12/2026) – Lưu đồ dịch vụ hàn cho khách hàng
+- Tổng quan: thêm serviceFlows() dưới lưu đồ A–C: D. Đánh giá và chứng nhận thợ hàn (11 bước); E. Tư vấn, lập WPS/PQR và giám sát (16 bước); F. Đào tạo thợ hàn (7 bước + lộ trình tư thế 5 bậc 1F → 6G, ký hiệu AWS/ISO 6947, bảng SMAW/MIG-MAG/FCAW/SAW/TIG). Thu gọn bằng <details>. Thêm vai trò "Khách / Đăng kiểm / PTN" (.fstep.ext).
+- Nội dung gốc (bản đầy đủ, có lưu đồ Mermaid và ghi chú tiêu chuẩn) nằm trong kho tri thức trên máy, không đưa lên GitHub. Vai trò, thời lượng là giả định, chờ cập nhật.

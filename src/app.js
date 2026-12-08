@@ -244,7 +244,50 @@
       <h3>C. Khi lăn tăn</h3>
       <div class="frow">${step('?', 'javascript:KSAsk.open()', '💬', 'Hỏi Ks Hàn PHATECO', 'Tra kho tri thức nội bộ → nguồn tin cậy trên mạng → gợi ý xử lý; chụp ảnh/thả tệp để hỏi', 'sys')}${arrow}${step('i', '#/help', '📘', 'Hướng dẫn', 'Cách dùng, dữ liệu, cây thư mục Drive chung', 'sys')}</div>
     </div>
+    ${serviceFlows()}
     <p class="mu" style="margin-top:16px">Nguyên tắc: AI và ứng dụng chỉ đề xuất; PQR, WPS chỉ có hiệu lực khi người có thẩm quyền duyệt ban hành.</p>`;
+  }
+
+  // Lưu đồ dịch vụ hàn cho khách hàng (bản khung v0.1 – 08/12/2026; vai trò, thời lượng là giả định chờ xác nhận)
+  function serviceFlows() {
+    const s = (n, ic, t, d, who, href) => href
+      ? `<a class="fstep ${who}" href="${href}"><span class="fn">${n}</span><b>${ic} ${t}</b><small>${d}</small></a>`
+      : `<div class="fstep ${who}"><span class="fn">${n}</span><b>${ic} ${t}</b><small>${d}</small></div>`;
+    const ar = '<div class="farr" aria-hidden="true">➜</div>';
+    const row = (...x) => `<div class="frow">${x.join(ar)}</div>`;
+    const lad = (t, xs) => `<div class="flad"><b>${t}</b>${xs.map(x => `<span>${x}</span>`).join('<i>›</i>')}</div>`;
+    return `<h2>Lưu đồ dịch vụ hàn cho khách hàng</h2>
+    <div class="box flow"><div class="flegend"><span class="fstep eng mini">Ks CNH / Giám sát viên</span><span class="fstep apr mini">Trưởng phòng CNH / duyệt</span><span class="fstep sys mini">Ứng dụng</span><span class="fstep ext mini">Khách / Đăng kiểm / PTN</span><span class="mu">Bản khung – vai trò và thời lượng là giả định, sẽ cập nhật.</span></div>
+    <details class="fsvc" open><summary>D. Đánh giá và chứng nhận thợ hàn</summary>
+      ${row(s(1, '📨', 'Tiếp nhận yêu cầu', 'Tiêu chuẩn (ASME IX, ISO 9606-1, AWS D1.1, đăng kiểm), quá trình, vật liệu, chiều dày, tư thế, số thợ', 'ext'), s(2, '🔎', 'Xem xét yêu cầu', 'Đủ thông tin và năng lực? Thiếu → hỏi lại khách. Có ĐK chứng kiến không?', 'eng'), s(3, '📑', 'Báo giá, lịch thi', 'Hợp đồng, ngày thi, mời ĐK/TPI', 'eng'), s(4, '🧰', 'Chuẩn bị', 'WPS thi, vật liệu mẫu + chứng chỉ, máy hiệu chuẩn, giấy tờ thợ. Thợ yếu → luyện trước (F)', 'eng', '#/wps'))}
+      ${row(s(5, '👁', 'Chứng kiến hàn', 'Kiểm danh tính, đóng số mẫu, ghi thông số thực tế theo WPS', 'eng'), s(6, '🔍', 'VT sau hàn', 'Không đạt → ghi nhận, thi lại theo điều khoản tiêu chuẩn', 'eng'), s(7, '🧪', 'Cắt mẫu, thử', 'Uốn / RT hoặc UT / gãy / macro tại PTN', 'ext'), s(8, '🧾', 'Lập WPQ / chứng chỉ', 'Biến số thực tế + phạm vi chấp nhận', 'eng'))}
+      ${row(s(9, '✅', 'Duyệt', 'TP CNH duyệt; ĐK/TPI ký nếu hợp đồng yêu cầu', 'apr'), s(10, '🗂', 'Bàn giao, lưu hồ sơ', 'Nhập ứng dụng, lưu Drive', 'sys'), s(11, '⏰', 'Theo dõi hiệu lực', 'Xác nhận định kỳ (ISO 9606-1: 6 tháng), nhắc gia hạn / thi lại', 'sys'))}
+    </details>
+    <details class="fsvc"><summary>E. Tư vấn, lập quy trình hàn (WPS/PQR) và giám sát</summary>
+      ${row(s(1, '🏭', 'Khảo sát nhà máy', 'Thiết bị, nhân sự, thợ có chứng chỉ, hệ thống chất lượng so với ISO 3834', 'eng'), s(2, '📚', 'Tiêu chuẩn áp dụng', 'Hợp đồng → quy phạm ĐK → ASME IX / ISO 15614-1 / AWS D1.1 / IACS UR W28', 'eng', '#/req/new'), s(3, '🧮', 'Ma trận WPS', 'Vật liệu × chiều dày × quá trình × tư thế × liên kết', 'eng', '#/req'), s(4, '🔎', 'So khớp PQR sẵn có', 'Đủ → lập WPS (bước 9). Thiếu → pWPS và thử PQR mới', 'sys', '#/req'))}
+      ${row(s(5, '🧾', 'Lập pWPS + kế hoạch thử', 'Mời ĐK/TPI chứng kiến', 'eng', '#/wps'), s(6, '🔥', 'Hàn mẫu PQR', 'Ghi thông số thực tế, gia nhiệt, nhiệt độ giữa lớp', 'eng'), s(7, '🧪', 'NDT + thử phá huỷ', 'VT, RT/UT, MT/PT; kéo, uốn, va đập, độ cứng, macro', 'ext'), s(8, '📄', 'PQR / WPQR', 'Không đạt → phân tích nguyên nhân, sửa pWPS, thử lại', 'eng', '#/pqr'))}
+      ${row(s(9, '🧾', 'Lập WPS', 'Trong phạm vi PQR', 'eng', '#/wps'), s(10, '✅', 'Duyệt 2 cấp + khách/ĐK', 'Ks CNH lập → TP CNH duyệt → khách/ĐK phê duyệt', 'apr', '#/wps'), s(11, '📢', 'Ban hành, phổ biến', 'Phổ biến WPS cho thợ; thiếu thợ có chứng chỉ → lưu đồ D', 'apr'), s(12, '📋', 'ITP + weld map', 'Điểm dừng (H), chứng kiến (W), xem xét (R)', 'eng'))}
+      ${row(s(13, '👷', 'Giám sát sản xuất', 'Trước hàn – trong hàn – sau hàn', 'eng'), s(14, '🔬', 'NDT sản xuất', 'Theo tỷ lệ quy định', 'ext'), s(15, '⚠️', 'NCR, hàn sửa chữa', 'Khoét, NDT xác nhận, hàn lại theo quy trình sửa, kiểm tra lại', 'eng'), s(16, '🗂', 'Hồ sơ bàn giao', 'WPS/PQR, WPQ, weld map, VT, NDT, PWHT, NCR, chứng chỉ vật liệu', 'sys'))}
+    </details>
+    <details class="fsvc"><summary>F. Đào tạo thợ hàn (SMAW, MIG/MAG, FCAW, SAW, TIG)</summary>
+      ${row(s(1, '📝', 'Đăng ký, kiểm tra đầu vào', 'Sức khoẻ, thị lực, tay nghề hiện có, chứng chỉ khách cần', 'eng'), s(2, '🧭', 'Xếp lớp', 'Theo quá trình và bậc tư thế bắt đầu', 'eng'), s(3, '🦺', 'An toàn + lý thuyết', 'An toàn hàn, máy hàn, vật liệu hàn, khuyết tật', 'eng'), s(4, '🔁', 'Luyện từng bậc', 'Tự kiểm VT → giảng viên đánh giá VT + gãy/uốn/macro; đạt 2 mẫu liên tiếp mới lên bậc', 'eng'))}
+      ${row(s(5, '🎯', 'Thi thử theo WPS thật', 'Chưa đạt → quay lại luyện', 'eng'), s(6, '🏅', 'Thi chứng chỉ chính thức', 'Theo lưu đồ D', 'apr'), s(7, '📜', 'Chứng nhận hoàn thành', 'Cấp chứng nhận khoá học; chứng chỉ thợ nếu thi đạt', 'apr'))}
+      <h3>Lộ trình tư thế (từ đơn giản đến 6G)</h3>
+      ${lad('Bậc 0 – Nền', ['An toàn', 'Gây hồ quang', 'Đường hàn trên tấm 1G'])}
+      ${lad('Bậc 1 – Hàn góc tấm', ['1F (PA)', '2F (PB)', '3F (PF)', '4F (PD)'])}
+      ${lad('Bậc 2 – Giáp mối tấm có đệm', ['1G (PA)', '2G (PC)', '3G (PF)', '4G (PE)'])}
+      ${lad('Bậc 3 – Giáp mối tấm không đệm', ['1G', '2G', '3G', '4G'])}
+      ${lad('Bậc 4 – Ống', ['1G ống xoay (PA)', '2G (PC)', '5G (PH/PJ)', '6G (H-L045/J-L045)'])}
+      <table class="fproc"><tr><th>Quá trình</th><th>Bậc</th><th>Ghi chú</th></tr>
+        <tr><td>Hàn tay SMAW</td><td>0 → 4 (6G)</td><td>Que rutile cho bậc đầu; que bazơ ít hydro cho giáp mối, sấy que theo nhà sản xuất</td></tr>
+        <tr><td>MIG/MAG (GMAW)</td><td>0 → 4</td><td>Ngắn mạch cho hàn tư thế và lớp lót; chú ý không ngấu, khí bảo vệ</td></tr>
+        <tr><td>Dây lõi thuốc FCAW</td><td>0 → 3, bậc 4 khi khách cần</td><td>Phổ biến ở nhà máy đóng tàu: 2F, 3F, 3G, 4G trên đệm sứ</td></tr>
+        <tr><td>Tự động SAW</td><td>1F/2F, 1G, 2G; ống xoay</td><td>Đào tạo thợ vận hành (ISO 14732 / ASME IX QW-361): chỉnh xe hàn, thuốc hàn, thông số</td></tr>
+        <tr><td>TIG (GTAW)</td><td>0 → 4 (6G)</td><td>Tấm mỏng trước; inox và lớp lót ống; khí bảo vệ mặt sau; TIG lót + SMAW/FCAW phủ</td></tr>
+      </table>
+      <p class="mu">Phạm vi tư thế được chứng nhận phải tra bảng của tiêu chuẩn (ASME IX QW-461.9, ISO 9606-1, AWS D1.1). Thời lượng từng bậc chưa chốt.</p>
+    </details>
+    </div>`;
   }
 
 
@@ -888,7 +931,7 @@
       `<div style="text-align:center"><img src="icon.svg" width="88" height="88" alt=""><h2>Chào mừng đến Ks Hàn PHATECO</h2><p>Trợ lý cho phòng Công nghệ hàn: quản lý PQR, so khớp yêu cầu dự án, lập và duyệt preWPS/WPS, xem xét tài liệu, dự toán vật tư hàn – mọi kết quả đều ghi điều khoản tiêu chuẩn.</p><p>Lăn tăn chỗ nào thì bấm nút <b class="qmark">?</b> ở góc dưới bên phải để <b>hỏi Ks Hàn PHATECO</b> (chụp ảnh, thả tệp được).</p></div>`,
       `<h2>1. Cài lên điện thoại / máy tính</h2>${installHtml()}`,
       `<h2>2. Đăng nhập và dữ liệu</h2><ul><li>Bấm <b>Đăng nhập @phateco.com</b> ở góc trên (khi quản trị đã cấu hình). Chưa đăng nhập vẫn dùng được, dữ liệu chỉ ở máy này.</li><li>Phòng dùng chung dữ liệu qua thư mục Drive công ty: mở <b>link mời</b> Trưởng phòng gửi rồi đăng nhập.</li><li>Vai trò: <b>Ks CNH</b> lập, <b>Trưởng phòng CNH</b> duyệt.</li></ul>`,
-      `<h2>3. Làm việc theo lưu đồ</h2><p>Trang <b>Tổng quan</b> có lưu đồ: Kho PQR → Yêu cầu dự án → So khớp → preWPS → Gửi duyệt → Duyệt → Ban hành → Dự toán vật tư; và luồng Xem xét tài liệu. Bấm vào từng bước để làm.</p><p>Xem chi tiết ở menu <b>Hướng dẫn</b>. Có thể mở lại phần chào mừng này ở Hướng dẫn.</p>`];
+      `<h2>3. Làm việc theo lưu đồ</h2><p>Trang <b>Tổng quan</b> có lưu đồ: Kho PQR → Yêu cầu dự án → So khớp → preWPS → Gửi duyệt → Duyệt → Ban hành → Dự toán vật tư; và luồng Xem xét tài liệu; thêm 3 lưu đồ dịch vụ cho khách: đánh giá thợ hàn, tư vấn – lập quy trình – giám sát, đào tạo thợ hàn (1F đến 6G). Bấm vào từng bước để làm.</p><p>Xem chi tiết ở menu <b>Hướng dẫn</b>. Có thể mở lại phần chào mừng này ở Hướng dẫn.</p>`];
     const draw = () => { d.innerHTML = `<div class="mbox wel" role="dialog" aria-modal="true">${pages[step]}<div class="dots">${pages.map((_, i) => `<span class="${i === step ? 'on' : ''}"></span>`).join('')}</div><div class="bar" style="justify-content:space-between"><button class="btn" id="wskip">${step === pages.length - 1 ? '' : 'Bỏ qua'}</button><span>${step ? '<button class="btn" id="wprev">Trước</button>' : ''}<button class="btn pri" id="wnext">${step === pages.length - 1 ? 'Bắt đầu' : 'Tiếp'}</button></span></div></div>`;
       const end = () => { localStorage.setItem('kshan-welcome', '1'); d.remove(); };
       d.querySelector('#wskip').onclick = end; d.querySelector('#wnext').onclick = () => { if (step === pages.length - 1) return end(); step++; draw(); };
