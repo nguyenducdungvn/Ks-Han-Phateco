@@ -20,8 +20,8 @@
   }
   function html(cap) {
     cap = String(cap || '1');
-    const tabs = ['1', '2', '3'].map(c => `<a class="btn ${c === cap ? 'pri' : ''}" href="#/training/${c}">Cấp ${c}</a>`).join('');
-    return `<h1>Đào tạo giám sát hàn</h1>
+    const tabs = ['1', '2', '3', 'T'].map(c => `<a class="btn ${c === cap ? 'pri' : ''}" href="#/training/${c}">${c === 'T' ? 'Thợ hàn' : 'Cấp ' + c}</a>`).join('');
+    return `<h1>Đào tạo giám sát hàn và thợ hàn</h1>
     <p>Khung đào tạo PHATECO 3 cấp, dựa trên khung kiến thức CSWIP (TWI), AWS CWI và IIW/IWE. Bản v0.2 (08/12/2026); thời lượng và ngưỡng đạt sẽ cập nhật theo thực tế giảng dạy.</p>
     <div class="warn">Chứng nhận nội bộ PHATECO không thay thế chứng chỉ CSWIP, AWS CWI hay IIW. Khoá học giúp chuẩn bị năng lực và ôn thi; chứng chỉ quốc tế do tổ chức cấp tương ứng tổ chức thi.</div>
     <div class="box"><h2 style="margin-top:0">Ba cấp và đối chiếu quốc tế</h2>
@@ -32,7 +32,7 @@
     </div>
     <div class="bar">${tabs}</div>
     ${level(cap)}
-    <div class="box"><h2 style="margin-top:0">Đào tạo thợ hàn</h2><p>Lộ trình tư thế từ 1F đến 6G cho hàn tay SMAW, MIG/MAG, FCAW, TIG và đào tạo thợ vận hành SAW: xem lưu đồ F ở <a href="#/">Tổng quan</a>.</p></div>
+    ${cap === 'T' ? '' : '<div class="box"><h2 style="margin-top:0">Đào tạo thợ hàn</h2><p>Chương trình và bài giảng tương tác cho thợ hàn SMAW, MIG/MAG, FCAW, TIG và thợ vận hành SAW, lộ trình 1F → 6G: bấm thẻ <a href="#/training/T">Thợ hàn</a>. Lưu đồ khoá học ở <a href="#/">Tổng quan</a>.</p></div>'}
     <div class="box"><h2 style="margin-top:0">Ôn tập trắc nghiệm</h2>
       <p class="mu">${(window.KS_QUIZ || []).length} câu tự soạn theo 3 cấp. Câu hỏi và phương án được xáo mỗi lần làm. Câu dẫn tiêu chuẩn: đối chiếu bản hiện hành.</p>
       <div class="filters"><label class="f"><span>Cấp</span><select id="qzcap">${['1', '2', '3'].map(c => `<option ${c === cap ? 'selected' : ''}>${c}</option>`).join('')}</select></label>

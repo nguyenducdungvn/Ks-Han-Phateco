@@ -899,7 +899,7 @@
   // ---------- Ngữ cảnh màn hình cho "Hỏi Ks Hàn PHATECO" ----------
   function screenContext() {
     const h = location.hash.replace(/^#\/?/, '').split('?')[0]; const [a, b] = h.split('/');
-    const NAMES = { '': 'Tổng quan (dashboard + lưu đồ)', pqr: 'PQR', req: 'Yêu cầu dự án', wps: 'preWPS/WPS', bom: 'Dự toán vật tư', review: 'Xem xét tài liệu', rules: 'Quy tắc kiểm tra', settings: 'Cài đặt', help: 'Hướng dẫn', about: 'Giới thiệu', training: 'Đào tạo giám sát hàn (khung 3 cấp, ôn tập trắc nghiệm)' };
+    const NAMES = { '': 'Tổng quan (dashboard + lưu đồ)', pqr: 'PQR', req: 'Yêu cầu dự án', wps: 'preWPS/WPS', bom: 'Dự toán vật tư', review: 'Xem xét tài liệu', rules: 'Quy tắc kiểm tra', settings: 'Cài đặt', help: 'Hướng dẫn', about: 'Giới thiệu', training: 'Đào tạo giám sát hàn (3 cấp) và thợ hàn, ôn tập trắc nghiệm' };
     let out = `Trang đang mở: ${NAMES[a || ''] || a}${b ? ' / ' + b : ''}. Người dùng: ${me().name} (${ROLE[me().role] || me().role}).`;
     const strip = o => { const c = clone(o); delete c.history; delete c.text; delete c.ocr; delete c.ai; return JSON.stringify(c).slice(0, 6000); };
     const rec = a === 'pqr' ? S.pqrs.find(x => x.id === b) : a === 'wps' ? S.wpss.find(x => x.id === b) : a === 'req' ? S.reqs.find(x => x.id === b) : a === 'review' ? (S.reviews || []).find(x => x.id === b) : a === 'bom' ? S.boms.find(x => x.id === b) : null;
