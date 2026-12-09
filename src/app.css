@@ -157,3 +157,6 @@ div.fstep{cursor:default}
 .flash .fe{font-size:22px;font-weight:700}.flash .fv{font-size:22px;font-weight:700;color:var(--ok)}
 .ro .btn{text-align:left}
 @media (max-width:760px){.lesson table{display:block;overflow-x:auto;max-width:100%}}
+.rvgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}.rvdoc h4{margin:4px 0}.rvdoc td:first-child{width:38%;color:var(--mu,#666)}
+.cc tr.rvf{background:#fff3bf;outline:2px solid #f08c00}
+@media (prefers-color-scheme:dark){.cc tr.rvf{background:#4a3b10}}
