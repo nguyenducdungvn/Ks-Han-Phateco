@@ -20,6 +20,15 @@ const { chromium } = require('playwright');
   await pg.goto('http://localhost:8765/#/'); await pg.waitForSelector('.flow'); ok(/Chứng nhận quy trình mới/.test(await pg.textContent('.flow')), 'Lưu đồ có nhánh chứng nhận quy trình');
   await pg.setViewportSize({ width: 1280, height: 900 }); await pg.goto('http://localhost:8765/#/dossier/new?sample=1'); await pg.waitForSelector('#dchk table');
   await pg.screenshot({ path: '/tmp/dossier.png', fullPage: false });
+  // biểu mẫu + tạo PQR
+  await pg.goto('http://localhost:8765/#/dossier/new?sample=1'); await pg.waitForSelector('#dchk table');
+  await pg.selectOption('#dform', 'log'); const [dl2] = await Promise.all([pg.waitForEvent('download'), pg.click('#dformb')]); ok(/^BM-CNH-04_/.test(dl2.suggestedFilename()), 'Xuất biểu mẫu nhật ký trống: ' + dl2.suggestedFilename());
+  await pg.click('#dpqr'); await pg.click('.modal button.pri, .modal .btn.pri'); await pg.waitForFunction(() => /#\/pqr\/pqr-/.test(location.hash)); ok(/PTC-PQR-DNV-901/.test(await pg.textContent('#app')), 'Tạo PQR nháp từ hồ sơ');
+  // xem xét báo cáo NDT
+  await pg.goto('http://localhost:8765/#/review/new'); await pg.waitForSelector('#paste', { state: 'attached' }); await pg.click('text=Hoặc dán văn bản của tài liệu');
+  await pg.fill('#paste', 'ABC NDT SERVICES\nRADIOGRAPHIC TEST REPORT\nProcedure No.:   Report No.: RT-TEST-01\nAcceptance Standard :\nDate of inspection: 05-Nov-26\nWeld No. W1 Result ACC');
+  await pg.click('#usepaste'); await pg.waitForSelector('#rtype'); ok(await pg.$eval('#rtype', e => e.value) === 'RPT', 'Nhận diện báo cáo NDT khi dán văn bản');
+  await pg.click('#dorev'); await pg.waitForSelector('#rres table'); ok(/quy trình NDT/.test(await pg.textContent('#rres')), 'Xem xét báo cáo NDT nêu thiếu quy trình');
   ok(!errs.length, 'Không lỗi JS ' + errs.join('; '));
   console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`); await b.close(); process.exit(fail ? 1 : 0);
 })();

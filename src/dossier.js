@@ -265,6 +265,64 @@
     return B;
   }
 
-  root.KSDossier = { ITEMS, T75, contents, grade, ce, pcm, heatInput, runCalc, passGroup, logStats, logIssues, pcs, checkTests, sample, docBlocks, num };
+
+  // ---------- Biểu mẫu PHATECO (GIẢ ĐỊNH – chờ mẫu Word/Excel gốc của công ty) ----------
+  const FORMS = [
+    { k: 'cover', code: 'BM-CNH-01', title: 'Bìa và danh mục hồ sơ chứng nhận quy trình hàn' },
+    { k: 'pcs', code: 'BM-CNH-02', title: 'Bảng tính thông số (PCS)' },
+    { k: 'pqr', code: 'BM-CNH-03', title: 'Biên bản chứng nhận quy trình hàn (PQR)' },
+    { k: 'log', code: 'BM-CNH-04', title: 'Nhật ký thông số lượt hàn (mẫu trống để in)' },
+    { k: 'eval', code: 'BM-CNH-05', title: 'Đánh giá kết quả thử theo DNV-ST-F101' }
+  ];
+  const PROC = { 111: 'SMAW', 121: 'SAW', 135: 'GMAW', 136: 'FCAW', 138: 'GMAW', 141: 'GTAW', 15: 'PAW' };
+  const procName = c => { c = String(c || '').trim(); return PROC[c] || c.toUpperCase(); };
+  function head(f, d, company) {
+    const docNo = f.k === 'cover' ? d.no + '-CV' : f.k === 'pcs' ? String(d.no).replace(/-WPS-/, '-PCS-') : f.k === 'pqr' ? String(d.no).replace(/-WPS-/, '-PQR-') : f.k === 'log' ? String(d.no).replace(/-WPS-/, '-PQR-') + '-WL' : String(d.no) + '-EV';
+    return [
+      { table: [[{ t: company || 'PHATECO', head: true }, f.title.toUpperCase(), 'Biểu mẫu: ' + f.code + ' (giả định)\nSố: ' + docNo + '\nRev.: ' + (d.rev || 0)], ['Dự án: ' + (d.project || ''), 'Chủ đầu tư: ' + (d.owner || '') + '\nNhà thầu: ' + (d.contractor || ''), 'Tiêu chuẩn: ' + (d.code || '') + '\nSpec: ' + ((d.spec || {}).name || '')]], widths: [1.4, 3, 1.8] },
+      ...(d.assumed ? [{ p: 'Hồ sơ có thông tin GIẢ ĐỊNH – không dùng để trình duyệt.', bold: true, color: 'C00000' }] : [])
+    ];
+  }
+  const sign = (cols) => ({ table: [['', ...cols], ['Họ tên', ...cols.map(() => '')], ['Chữ ký', ...cols.map(() => '')], ['Ngày', ...cols.map(() => '')]], header: true });
+  function formBlocks(kind, d, company) {
+    const f = FORMS.find(x => x.k === kind); if (!f) return [];
+    const B = head(f, d, company), all = docBlocks(d, company);
+    const sect = h => { const i = all.findIndex(b => b.h && b.h.indexOf(h) === 0); if (i < 0) return []; const j = all.findIndex((b, k) => k > i && b.h); return all.slice(i, j < 0 ? all.length : j); };
+    if (kind === 'cover') { B.push({ table: [['Mục đích', d.purpose || ''], ['Vật liệu A', (d.matA || {}).spec || ''], ['Vật liệu B', (d.matB || {}).spec || ''], ['Kích thước, tư thế', `OD ${d.od || ''} mm × t ${d.t || ''} mm, ${d.position || ''}`]], widths: [1, 3] }); B.push(...sect('1.')); B.push(sign(['PHATECO lập', 'PHATECO duyệt', 'Nhà thầu', 'TPI', 'CA / Chủ đầu tư'])); }
+    if (kind === 'pcs') { B.push(...sect('2.'), ...sect('3.')); const p = pcs(d); if (p.assumed.length) { B.push({ h: 'Giả định / cần kỹ sư xác nhận' }); p.assumed.forEach(a => B.push({ p: '• ' + a })); } B.push(sign(['Lập', 'Kiểm tra', 'Duyệt'])); }
+    if (kind === 'eval') { B.push(...sect('4.')); B.push(sign(['Lập', 'Duyệt', 'TPI'])); }
+    if (kind === 'pqr') {
+      const st = logStats(d);
+      B.push({ h: '1. Liên kết và vật liệu' });
+      B.push({ table: [['Vật liệu A', (d.matA || {}).spec || '', 'Heat/lot', (d.matA || {}).heat || ''], ['Vật liệu B', (d.matB || {}).spec || '', 'Heat/lot', (d.matB || {}).heat || ''], ['OD × t (mm)', `${d.od || ''} × ${d.t || ''}`, 'Tư thế, hướng', d.position || ''], ['Nung sơ bộ (°C)', String(d.preheat || ''), 'Giữa lớp max (°C)', String(ok(num(d.iptMax)) ? d.iptMax : (ok(st.iptMax) ? st.iptMax : ''))], ['Kẹp định tâm', (d.clamp || '(ghi loại kẹp)'), 'Hàn đính / tháo kẹp', (d.tack || '(ghi cách hàn đính, thời điểm tháo kẹp)')]], widths: [1.3, 2.2, 1.3, 2.2] });
+      B.push({ h: '2. Thợ hàn (chỉ ghi mã thợ)' });
+      B.push({ table: [['Mã thợ', 'Họ tên'], ...(d.welders || []).map(w => [w.stamp || '', w.name || ''])], header: true });
+      B.push({ h: '3. Thông số từng lượt hàn' });
+      B.push({ table: [['Lượt', 'QT', 'Ø', 'Phân loại', 'Cực', 'A', 'V', 'Tốc độ mm/ph', 'kJ/mm', 'T° giữa lớp', 'Thợ'], ...(d.runs || []).map(r0 => { const c = runCalc(r0, d.k); return [r0.pass || '', r0.process || '', r0.dia || '', r0.cls || '', r0.pol || '', `${r0.amin || ''}–${r0.amax || ''}`, `${r0.vmin || ''}–${r0.vmax || ''}`, String(r(c.speed, 0)), `${r(c.hiMin)}–${r(c.hiMax)}`, String(r0.ipt || ''), r0.welder || ''].map(x => String(x).replace(/(\d)\.(\d)/g, '$1,$2')); })], header: true });
+      B.push(...sect('4.'));
+      B.push({ p: 'Chúng tôi xác nhận các số liệu trong biên bản này là đúng và mẫu thử đã được chuẩn bị, hàn và thử theo ' + (d.code || 'tiêu chuẩn áp dụng') + '.' });
+      B.push(sign(['PHATECO lập', 'PHATECO duyệt', 'TPI', 'CA / Chủ đầu tư']));
+    }
+    if (kind === 'log') {
+      B.push({ table: [['Mẫu / mối số', '', 'Ngày hàn', ''], ['pWPS', String(d.no || '').replace(/-WPS-/, '-pWPS-'), 'Nhiệt độ môi trường (°C)', ''], ['Nung sơ bộ đo được (°C)', '', 'Thiết bị đo nhiệt (số hiệu chuẩn)', ''], ['Máy hàn (số hiệu chuẩn)', '', 'Kẹp ampe (số hiệu chuẩn)', '']], widths: [1.4, 2, 1.6, 2] });
+      const cols = ['Lượt', 'QT', 'Ø mm', 'Lô que/dây', 'Cực', 'A', 'V', 'Dài mm', 'Bắt đầu', 'Kết thúc', 'Giây', 'T° giữa lớp', 'Mã thợ'];
+      B.push({ table: [cols, ...Array.from({ length: 16 }, () => cols.map(() => ' '))], header: true });
+      B.push({ p: 'Ghi tại chỗ bằng bút bi đen, không tẩy xoá; sửa thì gạch một nét và ký tắt. Chỉ ghi mã thợ. Tốc độ và nhiệt lượng tính sau trong ứng dụng.', size: 16 });
+      B.push(sign(['Ks CNH ghi', 'Thợ hàn', 'TPI chứng kiến']));
+    }
+    return B;
+  }
+  // PQR nháp cho Kho PQR của ứng dụng
+  function toPQR(d) {
+    const procs = [...new Set((d.runs || []).map(x => procName(x.process)).filter(Boolean))];
+    const st = logStats(d), t = num(d.t);
+    const tests = checkTests(d);
+    return { pqrNo: String(d.no || '').replace(/-WPS-/, '-PQR-'), rev: d.rev || 0, std: 'DNV-ST-F101', date: '', wpsRef: String(d.no || '').replace(/-WPS-/, '-pWPS-'), form: 'Ống', od: num(d.od) || '', jointType: d.purpose || '', grade: [(d.matA || {}).spec, (d.matB || {}).spec].filter(Boolean).join(' / '),
+      bm1: { spec: (d.matA || {}).spec || '' }, bm2: { spec: (d.matB || {}).spec || '' }, T: ok(t) ? t : '', position: String(d.position || '').split(/[ (]/)[0], uphill: /lên|up/i.test(d.position || ''), preheat: num(d.preheat) || '', interpass: ok(num(d.iptMax)) ? num(d.iptMax) : (ok(st.iptMax) ? st.iptMax : ''), pwht: 'NONE', impact: (d.tests && (d.tests.cvn || []).length) ? true : false,
+      processes: procs.map(c => { const g = st.groups.filter(x => procName(x.process) === c); return { code: c, t: '', fno: '', ano: '', aws: [...new Set((d.runs || []).filter(x => procName(x.process) === c).map(x => x.cls).filter(Boolean))].join(', '), heatInput: g.length ? r(Math.max(...g.map(x => x.himax).filter(ok)), 2) : '' }; }),
+      tests: `Đánh giá theo DNV-ST-F101 App.C: ${tests.sum.pass} đạt, ${tests.sum.warn} cần xem, ${tests.sum.error} không đạt (xem hồ sơ ${d.no}).`, note: 'Tạo từ hồ sơ WPS/PQR ' + (d.no || '') + (d.assumed ? ' – CÓ THÔNG TIN GIẢ ĐỊNH' : '') };
+  }
+
+  root.KSDossier = { ITEMS, T75, contents, grade, ce, pcm, heatInput, runCalc, passGroup, logStats, logIssues, pcs, checkTests, sample, docBlocks, num, FORMS, formBlocks, toPQR, procName };
   if (typeof module !== 'undefined') module.exports = root.KSDossier;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -26,4 +26,7 @@ ok(t.kvA === 45 && t.kvM === 38, 'Charpy L450: 45/38 J (Table 7-5)');
 { const d = clone(s); d.tests.bend = d.tests.bend.slice(0, 4); ok(D.checkTests(d).items.some(x => x.id === 'F-CNT-bend'), 'D > 300, t ≤ 25: thiếu mẫu uốn'); }
 { const d = clone(s); d.runs[0].welder = '040083021507'; ok(D.logIssues(d).some(x => x.sev === 'error'), 'Mã thợ dạng số CCCD bị báo lỗi'); }
 ok(D.docBlocks(s, 'PHATECO').length > 8, 'Tạo được khối nội dung Word');
+ok(D.FORMS.length === 5 && D.FORMS.every(f => D.formBlocks(f.k, s, 'PHATECO').length > 3), 'Xuất được 5 biểu mẫu giả định BM-CNH-01..05');
+{ const b = D.formBlocks('log', s, 'PHATECO'); ok(b.some(x => x.table && x.table.length === 17), 'Nhật ký trống có 16 dòng để ghi'); }
+{ const p = D.toPQR(s); ok(p.pqrNo === 'PTC-PQR-DNV-901' && p.std === 'DNV-ST-F101' && p.processes.map(x => x.code).join() === 'GTAW,FCAW' && p.T === 16 && p.impact, 'Tạo PQR nháp: số, tiêu chuẩn, quá trình 141→GTAW, 136→FCAW'); }
 console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`); process.exit(fail ? 1 : 0);
