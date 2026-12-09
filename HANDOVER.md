@@ -114,7 +114,18 @@ Dùng trong hạn mức sẵn có của phiên, không mua thêm. Ước tính �
 - Mô phỏng là giản lược để học nguyên lý, không dùng tính toán thật. WPS, chứng chỉ thợ, tiêu chí trong bài tập là minh hoạ/giả định, có ghi rõ trên trang. Trị số ISO 13916, ISO 17637 tóm tắt từ bản tiêu chuẩn đã nêu; cần kỹ sư đối chiếu bản hiện hành trước khi dùng trong quy trình.
 - Kiểm thử: 14 bài hiển thị không lỗi JS (Playwright, có WebGL phần mềm), không tràn ngang trên iPhone 13; unit test 61/8/35/9 đạt. SW cache kshan-v13.
 
-## Bản 0.9 (9/12/2026) – Hồ sơ WPS/PQR theo DNV-ST-F101
+## Bản 0.10 (10/12/2026) – Bài giảng tương tác Cấp 2 (bản 0.9 là Hồ sơ WPS/PQR, PR riêng)
+- Đào tạo › Cấp 2 › "Vào học bài giảng tương tác": 20 bài (2.1–2.19 và TH-2), cùng khuôn Cấp 1. Nội dung: `src/lessons/cap2-a..d.js`; hình tương tác mới: `src/lessons/w-cap2a..d.js`; dùng lại nhiều hình của Cấp 1.
+- Hình/mô phỏng mới: bài tập phán đoán dạng bảng (`judge`, dữ liệu `K.JUDGE`) và sắp xếp trình tự (`order_game`, `K.ORDER`); rãnh hàn 3D (I/V/X/HV/K/U/J); dựng và đọc ký hiệu hàn ISO 2553 / AWS A2.4; giới hạn ISO 5817 B/C/D; thử kéo, uốn, va đập Charpy, độ cứng Vickers, macro; đọc báo cáo RT; truyền nhiệt; kiểu chuyển dịch MIG/MAG; ký hiệu ISO 2560-A; nhiệt đầu vào; CE(IIW); các dạng nứt; biểu đồ PWHT; biến dạng hàn 3D (góc, co ngang, cong dọc + biện pháp); viết NCR song ngữ; kiểm tra VT ống 3D định vị theo giờ có chấm điểm.
+- Tình huống WPS/PQR/thẻ thợ dẫn điều khoản ASME IX (QW-451.1, QW-461.9, QW-406.1, QW-322.1, QW-404.15…); dung sai xác nhận máy hàn ±10% là GIẢ ĐỊNH, cần đối chiếu ISO 17662/EN IEC 60974-14 và quy trình xưởng. Thời lượng/ngưỡng đạt TH-2 là [GĐ].
+- Kiểm thử: 20 bài hiển thị không lỗi JS, không tràn ngang trên iPhone 13; unit test 61/8/35/9 đạt. SW cache kshan-v15.
+
+## Bản 0.11 (10/12/2026) – Bài giảng tương tác Cấp 3
+- Đào tạo › Cấp 3 › "Vào học bài giảng tương tác": 17 bài (3.1–3.16 và TH-3, 84 giờ). Nội dung: `src/lessons/cap3-a..d.js`; hình tương tác mới: `src/lessons/w-cap3a..d.js`; dùng lại hình của Cấp 1–2.
+- Hình/mô phỏng mới: lập ITP (H/W/R/M, dữ liệu `K.ITP`), rà soát hồ sơ bấm đánh dấu sai sót (`doc_review`, dữ liệu `K.REVIEW`: WPS/PQR, báo cáo UT, bộ hồ sơ ống TH-3), chọn phương pháp NDT, bề mặt gãy 3D (dẻo/giòn/mỏi), đường cong chuyển tiếp Charpy, đường cong mỏi S–N dạng IIW, t8/5 và tổ chức HAZ (EN 1011-2 Phụ lục D), hàn khác loại (Cr/Ni tương đương, pha loãng), gia nhiệt theo CET (EN 1011-2 Phụ lục C), đánh giá biểu đồ PWHT (yêu cầu kiểu ASME VIII-1 UCS-56), trình tự hàn tấm có gân, nhật ký thông số lượt hàn, ma trận rủi ro 5×5, xương cá nguyên nhân, viết TQ song ngữ.
+- Số liệu (đường cong, FAT, thành phần, chu kỳ hiệu chuẩn, yêu cầu PWHT, thời lượng/ngưỡng TH-3) là ví dụ/giả định, có ghi trên trang; công thức EN 1011-2, IIW, UCS-56 tóm tắt – cần đối chiếu bản gốc trước khi dùng thật.
+- Kiểm thử: 17 bài hiển thị không lỗi JS, không tràn ngang trên iPhone 13; unit test 61/8/35/9 đạt. SW cache kshan-v16.
+## Bản 0.12 (9/12/2026) – Hồ sơ WPS/PQR theo DNV-ST-F101
 - Menu "Hồ sơ WPS/PQR" (`#/dossier`; logic `src/dossier.js`, giao diện trong `src/app.js`): danh mục hồ sơ mục 0–12 (số tự sinh từ số WPS), thợ theo mã (báo lỗi số dạng CMND/CCCD), nhật ký lượt hàn → tốc độ, nhiệt lượng theo nhóm lượt, bảng tính thông số (PCS) → phạm vi WPS (F101 Table C-3 so với spec dự án, lấy phạm vi hẹp hơn), đánh giá kết quả thử theo App.C [C.6.3.2]–[C.6.3.12], Table C-4, Table 7-5, Table 7-6; xuất cả bộ Word.
 - Biểu mẫu PHATECO GIẢ ĐỊNH BM-CNH-01..05 (bìa + danh mục, PCS, PQR, nhật ký lượt hàn trống để in, đánh giá kết quả thử) – thay khi anh Dũng gửi mẫu Word/Excel gốc.
 - "Tạo PQR trong kho" từ hồ sơ (141→GTAW, 136→FCAW…); từ PQR lập WPS như cũ. P-No., F-No., A-No. kỹ sư nhập thêm.
