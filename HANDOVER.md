@@ -131,3 +131,11 @@ Dùng trong hạn mức sẵn có của phiên, không mua thêm. Ước tính �
 - Hình/mô phỏng mới: tập kéo đường hàn trên màn hình (chấm điểm tốc độ, độ lệch, khuyết tật), góc que 3D theo 8 tư thế 1F–4G, mài điện cực vonfram (màu ISO 6848), vị trí hàn ống theo giờ đồng hồ 5G/6G, sổ theo dõi tay nghề bậc 0–4 (lưu trên máy, in được). Dùng lại nhiều hình của Cấp 1–3.
 - Thời lượng, góc que, thông số ví dụ và ngưỡng đạt là giả định [GĐ]; bảng phạm vi chiều dày ISO 9606-1, ASME QW-461.9/QW-322.1 tóm tắt – đối chiếu bản gốc.
 - Kiểm thử: 13 bài hiển thị không lỗi JS, không tràn ngang trên iPhone 13; unit test 61/8/35/9 đạt. SW cache kshan-v17.
+## Bản 0.13 (9/12/2026) – Hồ sơ WPS/PQR theo DNV-ST-F101
+- Menu "Hồ sơ WPS/PQR" (`#/dossier`; logic `src/dossier.js`, giao diện trong `src/app.js`): danh mục hồ sơ mục 0–12 (số tự sinh từ số WPS), thợ theo mã (báo lỗi số dạng CMND/CCCD), nhật ký lượt hàn → tốc độ, nhiệt lượng theo nhóm lượt, bảng tính thông số (PCS) → phạm vi WPS (F101 Table C-3 so với spec dự án, lấy phạm vi hẹp hơn), đánh giá kết quả thử theo App.C [C.6.3.2]–[C.6.3.12], Table C-4, Table 7-5, Table 7-6; xuất cả bộ Word.
+- Biểu mẫu PHATECO GIẢ ĐỊNH BM-CNH-01..05 (bìa + danh mục, PCS, PQR, nhật ký lượt hàn trống để in, đánh giá kết quả thử) – thay khi anh Dũng gửi mẫu Word/Excel gốc.
+- "Tạo PQR trong kho" từ hồ sơ (141→GTAW, 136→FCAW…); từ PQR lập WPS như cũ. P-No., F-No., A-No. kỹ sư nhập thêm.
+- Xem xét tài liệu thêm loại "Báo cáo VT/NDT/thử cơ lý" (quy tắc RV-RPT-*): thiếu số quy trình NDT, tiêu chuẩn chấp nhận, nhân viên NDT; phương pháp thử chỉ ghi "DNV Rules"; thiếu vị trí đứt, sơ đồ độ cứng, căn cứ macro; mã mẫu dùng lại; số CMND/CCCD; chính tả; lỗi Excel. RV-RPT-METHOD và RV-RPT-NDT chưa đối chiếu điều khoản cụ thể (cần kỹ sư xác nhận).
+- Lưu đồ Tổng quan: nhánh B "Chứng nhận quy trình mới"; lưu đồ dịch vụ E bước 5–7 dẫn tới hồ sơ.
+- Cần kỹ sư xác nhận: hệ số k nhiệt lượng (đang = 1); phạm vi chiều dày khi có H2S; [C.6.3.3] là "should". Hồ sơ mẫu là số liệu bịa; dữ liệu thật dự án không đưa vào kho.
+- Kiểm thử: dossier 24, review 41, core 61, io 8, sync 9; e2e dossier 15, shared 14, ask 16.

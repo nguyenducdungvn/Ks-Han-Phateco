@@ -91,4 +91,16 @@ ok(has(rw, 'info', /10–40 mm/), 'Dải chiều dày W28 t=20 → 10–40');
 const F101 = R.extract('PQR No.: PQR-SUB-01 Date: 01/07/2026 DNV-ST-F101 Appendix C. Process GMAW, pipe API 5L X65, wall 15.9 mm', 'PQR');
 ok(F101.std.value === 'DNV-ST-F101' && has(R.review('PQR', F101, {}), 'info', /DNV-RP-F118/), 'DNV-ST-F101: nhận tiêu chuẩn, nhắc AUT theo RP-F118');
 ok(R.extract('API 1104 PQR No.: P-11 X52', 'PQR').std.value === 'API 1104', 'Nhận tiêu chuẩn API 1104');
+// Báo cáo thử / NDT của đơn vị khác (văn bản bịa)
+{ global.KSCore = global.KSCore || require('../src/core.js');
+  const NDT = `ABC NDT SERVICES\nRADIOGRAPHIC TEST REPORT\nProject Name : Du an mau   Procedure No.:   Report No.: RT-TEST-01\nAcceptance Standard :\nDate of inspection: 05-Nov-26\nWeld No. W1  Welder ID 012345678901  Result ACC\nABBREVIATION : ACC: Accepted REJ: Rejected`;
+  const F = R.extract(NDT, 'RPT'); const r = R.review('RPT', F, { text: NDT });
+  ok(R.detectType(NDT).type === 'RPT', 'Nhận diện báo cáo NDT');
+  ok(F.docNo.value === 'RT-TEST-01' && /RT/.test(F.kind.value), 'Trích số báo cáo và loại RT');
+  ok(has(r, 'error', /quy trình NDT/) && has(r, 'error', /chấp nhận/), 'Thiếu số quy trình NDT và tiêu chuẩn chấp nhận → lỗi');
+  ok(has(r, 'error', /CMND\/CCCD/), 'Số dạng CCCD trên báo cáo → lỗi');
+  ok(!has(r, 'error', /không đạt/), 'Chú thích "REJ: Rejected" không bị hiểu là không đạt');
+  const LAB = `XYZ TESTING LABORATORY\nReport No: 990001   Date of testing: 03-11-2026\nCoupon No: TEST-PQR-01\nTest method: DNV Rules\nTransverse Tensile Test T1 T2 Accepted\nAll-weld Tensile Test T1 T2 Accepted\nTransverse All-weld Tensile Test T1 T2 Accepted\nMacro-Photogragh: slag 1.2 mm Accepted\nHardness test HV10 Accepted\n#DIV/0!`;
+  const r2 = R.review('RPT', R.extract(LAB, 'RPT'), { text: LAB });
+  ok(has(r2, 'warn', /Phương pháp thử/) && has(r2, 'warn', /Macro/) && has(r2, 'warn', /T1\/T2/) && has(r2, 'warn', /Photogragh/) && has(r2, 'error', /DIV/), 'Báo cáo phòng thí nghiệm: phương pháp, macro, mã mẫu, chính tả, lỗi Excel'); }
 console.log(`\nKết quả: ${pass} đạt, ${fail} lỗi`); process.exit(fail ? 1 : 0);

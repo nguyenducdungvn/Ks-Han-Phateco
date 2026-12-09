@@ -19,6 +19,11 @@
       data: { '1G': ['F'], '2G': ['F', 'H'], '3G': ['F', 'V'], '4G': ['F', 'O'], '5G': ['F', 'V', 'O'], '6G': ['F', 'H', 'V', 'O'] } },
     { id: 'RV-WT', std: 'ASME IX', ed: '2025', clause: 'QW-452.1(b)', cat: 'Xem xét chứng chỉ thợ', title: 'Chiều dày đắp được chứng nhận cho thợ', desc: 'Mọi t → tối đa 2t; t ≥ 13 mm và ≥ 3 lớp → tối đa theo chiều dày hàn.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, Table QW-452.1(b) (tr. 259)' },
     { id: 'RV-OD', std: 'ASME IX', ed: '2025', clause: 'QW-452.3', cat: 'Xem xét chứng chỉ thợ', title: 'Đường kính ống được chứng nhận cho thợ', desc: 'OD mẫu < 25 mm → min = OD mẫu; 25–73 mm → min 25 mm; > 73 mm → min 73 mm.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, Table QW-452.3 (tr. 259)' },
+    { id: 'RV-RPT-ID', std: 'Bảo vệ dữ liệu cá nhân', ed: '', clause: 'Thực hành PHATECO', cat: 'Xem xét báo cáo thử / NDT', title: 'Không ghi số CMND/CCCD của thợ', desc: 'Báo cáo, PQR chỉ ghi mã thợ (stamp). Số giấy tờ tuỳ thân 9–12 chữ số không đưa vào hồ sơ trình khách.', confirmed: true, by: 'Quy định nội bộ (giả định)', at: '2026-12-09', src: 'Quy định nội bộ PHATECO (giả định, chờ anh Dũng xác nhận)' },
+    { id: 'RV-RPT-METHOD', std: 'DNV-ST-F101', ed: '2021', clause: 'App.B', cat: 'Xem xét báo cáo thử / NDT', title: 'Ghi tiêu chuẩn phương pháp thử', desc: 'Báo cáo thử phải ghi tiêu chuẩn phương pháp cụ thể (ví dụ ISO 6892-1 kéo, ISO 7438 / ISO 5173 uốn, ISO 148-1 va đập, ISO 6507-1 độ cứng, ISO 17639 macro, ASTM E415 hoá). Ghi chung "DNV Rules" là chưa đủ.', confirmed: false, src: 'DNV-ST-F101 (2021) App.B; [B.2.5.4] (tr. 322) dẫn ISO 7438. Danh sách tiêu chuẩn khác là giả định, cần kỹ sư xác nhận' },
+    { id: 'RV-RPT-NDT', std: 'DNV-ST-F101', ed: '2021', clause: 'App.D', cat: 'Xem xét báo cáo thử / NDT', title: 'Báo cáo NDT ghi quy trình, tiêu chuẩn chấp nhận, nhân viên', desc: 'Báo cáo NDT ghi số quy trình NDT đã duyệt, tiêu chuẩn chấp nhận, thời điểm kiểm tra so với lúc hàn xong, và tên + cấp chứng chỉ người thực hiện / đánh giá.', confirmed: false, src: 'DNV-ST-F101 (2021) App.D – cần kỹ sư xác nhận điều khoản cụ thể' },
+    { id: 'RV-RPT-REQ', std: 'DNV-ST-F101', ed: '2021', clause: '[C.6.3]', cat: 'Xem xét báo cáo thử / NDT', title: 'Kết quả ghi kèm giá trị yêu cầu', desc: 'Mỗi kết quả "đạt" nên ghi kèm giá trị yêu cầu và điều khoản (Rm ≥ SMTS, Charpy TB / đơn lẻ, HV10 tối đa…), đính kèm số liệu gốc, ảnh macro, sơ đồ đo cứng.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-09', src: 'DNV-ST-F101 (2021) [C.6.3.2]–[C.6.3.12] (tr. 364–365)' },
+    { id: 'RV-RPT-TXT', std: 'Trình bày', ed: '', clause: '', cat: 'Xem xét báo cáo thử / NDT', title: 'Lỗi chính tả, lỗi bảng tính', desc: 'Phát hiện lỗi chính tả hay gặp và lỗi công thức Excel (#DIV/0!, #REF!, #VALUE!) trong tài liệu.', confirmed: true, by: 'Quy định nội bộ (giả định)', at: '2026-12-09', src: 'Danh sách từ sai hay gặp (giả định)' },
     { id: 'RV-CONT', std: 'ASME IX', ed: '2025', clause: 'QW-322.1', cat: 'Xem xét chứng chỉ thợ', title: 'Duy trì hiệu lực (continuity)', desc: 'Chứng nhận hết hiệu lực nếu thợ không hàn bằng quá trình đó trong 6 tháng; cần hồ sơ duy trì.', confirmed: true, by: 'Đối chiếu tài liệu gốc', at: '2026-12-07', src: 'ASME IX 2025, QW-322.1 (tr. 128)' }
   ];
 
@@ -40,11 +45,14 @@
     ['FCAW', /\bFCAW\b|\b136\b|lõi thuốc/i], ['SAW', /\bSAW\b|\b121\b|dưới lớp thuốc/i], ['PAW', /\bPAW\b|plasma/i]];
 
   function detectType(text) {
-    const t = norm(text); const s = { PQR: 0, WPS: 0, WPQ: 0 };
+    const t = norm(text); const s = { PQR: 0, WPS: 0, WPQ: 0, RPT: 0 };
     const add = (k, re, w) => { s[k] += (t.match(re) || []).length * w; };
     add('PQR', /Procedure Qualification Record|QW-483|\bPQR\b/gi, 2); add('PQR', /tensile test|guided[- ]bend|tension test|toughness test|ultimate/gi, 1);
     add('WPS', /Welding Procedure Specification|QW-482|\bWPS\b/gi, 1); add('WPS', /supporting PQR/gi, 4);
     add('WPQ', /Welder Performance Qualification|QW-484|\bWPQ\b|welder'?s name|stamp no|range qualified|chứng chỉ thợ|thẻ thợ/gi, 3);
+    add('RPT', /acceptance (?:criteria|standard)|examination (?:direct|method)|date of (?:inspection|testing)/gi, 3);
+    add('RPT', /testing laboratory|test(?:ing)? laboratory|NDT report|lab(?:oratory)? test report/gi, 8);
+    add('RPT', /test(?:ing)? report|testing laboratory|radiograph(?:ic)? (?:test|examination)|ultrasonic (?:test|examination)|magnetic particle|visual (?:examination|inspection) report|NDT report|báo cáo (?:thử|kiểm tra)|phòng thí nghiệm|film density|IQI|yoke|lifting power|probe/gi, 3);
     const best = Object.entries(s).sort((a, b) => b[1] - a[1])[0];
     return { type: best[1] ? best[0] : '', scores: s };
   }
@@ -119,12 +127,29 @@
       const id = first(t, /(?:Stamp|Identification|Welder\s*ID|Mã thợ)\s*(?:No\.?)?\s*[:#]?\s*([A-Z0-9][\w\-]*)/i); set('welderId', id && id[1], id && id[0]);
       set('exam', [/visual|VT\b|ngoại quan/i.test(t) ? 'VT' : '', /radiograph|\bRT\b|chụp phim/i.test(t) ? 'RT' : '', /ultrason|\bUT\b|siêu âm/i.test(t) ? 'UT' : '', bends.length ? 'Uốn' : ''].filter(Boolean).join(', '));
     }
+    if (type === 'RPT') {
+      const u = t.replace(/<br\s*\/?>/gi, ' ').replace(/\*\*|^#+\s*/gm, '');
+      const g = (re, i = 1) => { const m = first(u, re); return m ? [m[i].trim(), m[0]] : ['', '']; };
+      let [rn, rr] = g(/Report\s*No\.?\s*[:#]?\s*([A-Z0-9][\w\-\/\.]*\d[\w\-\/\.]*)/i); if (!rn) [rn, rr] = g(/Báo cáo số\s*[:#]?\s*([A-Z0-9][\w\-\/\.]*\d[\w\-\/\.]*)/i); set('docNo', rn, rr);
+      set('kind', [/visual|\bVT\b|ngoại quan/i.test(u) ? 'VT' : '', /radiograph|\bRT\b/i.test(u) ? 'RT' : '', /ultrason|\bUT\b/i.test(u) ? 'UT' : '', /magnetic particle|\bMT\b|\bMPI\b/i.test(u) ? 'MT' : '', /penetrant|\bPT\b/i.test(u) ? 'PT' : '', /tensile|bend test|charpy|impact|hardness|macro/i.test(u) ? 'Cơ lý' : '', /spectro|chemical|E415|QMatrix/i.test(u) ? 'Hoá' : ''].filter(Boolean).join(', '));
+      const lb = g(/^\s*\|?\s*([^\n|]*(?:LABORATORY|Laboratory|OFFSHORE SERVICES|NDT[^\n|]*SERVICE|Phòng thí nghiệm)[^\n|]*)/m); set('lab', lb[0].slice(0, 80), lb[1]);
+      const dt = g(/(?:Date of (?:testing|inspection|test|examination)|Test date|Ngày (?:thử|kiểm tra))\s*[:#]?\s*(\d{1,2}[\-\/\.](?:\d{1,2}|[A-Za-z]{3})[\-\/\.]\d{2,4})/i); const dt2 = dt[0] ? dt : g(/\b(\d{1,2}[\-\/](?:\d{1,2}|[A-Z][a-z]{2})[\-\/](?:20)?\d{2})\b/); set('date', dt2[0], dt2[1]);
+      const cp = g(/(?:Coupon\s*(?:No|Name)|Weld\s*No|Joint\s*No|PQR\s*No)\.?\s*[:#]?\s*([A-Z][\w\-\/\.]*\d[\w\-\/\.]*)/i); set('coupon', cp[0], cp[1]);
+      const mt = g(/(?:Test\s*method|Testing\s*method|Phương pháp thử)\s*[:#]?\s*([^\n|]{3,80})/i); set('method', mt[0], mt[1]);
+      const pr = g(/Procedure[ \t]*No\.?[ \t]*[:#]?[ \t]*([A-Z0-9][\w\-\/\.]*\d[\w\-\/\.]*)/i); set('procNo', pr[0], pr[1]);
+      const ac = g(/Acceptance[ \t]*(?:Standard|Criteria)[ \t]*[:#]?[ \t]*([A-Z][^\n|]{3,80})/i); set('acceptStd', /^(Page|Report|Procedure|Date)/i.test(ac[0]) ? '' : ac[0], ac[1]);
+      const pe = g(/((?:Level\s*(?:I{1,3}|[123])\b|Cấp\s*[123]\b|PCN\b|ASNT\b|ISO\s*9712)[^\n]{0,40})/i); set('personnel', pe[0], pe[1]);
+      const body = u.split('\n').filter(l => !/ABBREVIATION|Legend|Levend|Chú thích/i.test(l)).join('\n').replace(/\bREJ\s*:\s*Rejected/gi, '');
+      const rj = /\breject(?:ed)?\b|\bfail(?:ed)?\b|không đạt/i.test(body), acc = /accept(?:able|ed)?|\bACC\b|\bpass(?:ed)?\b|\bđạt\b|satisfactory/i.test(body);
+      set('result', rj ? 'Có ghi "không đạt/reject"' : acc ? 'Ghi "đạt/accept"' : '');
+    }
     set('signature', /certif(?:y|ied)|approved|reviewed|signature|signed|người duyệt|ký|witness|inspector|examiner/i.test(t) ? 'Có' : '');
     return f;
   }
 
   // ----- trường cần có theo loại -----
   const FIELDS = {
+    RPT: [['docNo', 'Số báo cáo', ''], ['kind', 'Loại báo cáo (VT, RT, UT, MT, PT, cơ lý, hoá)', ''], ['lab', 'Đơn vị thực hiện', ''], ['date', 'Ngày kiểm tra / thử', ''], ['coupon', 'Mẫu / mối hàn / PQR liên quan', ''], ['method', 'Tiêu chuẩn phương pháp thử', 'App.B'], ['procNo', 'Số quy trình NDT', 'App.D'], ['acceptStd', 'Tiêu chuẩn chấp nhận', 'App.D'], ['personnel', 'Người thực hiện / cấp chứng chỉ', 'App.D'], ['result', 'Kết luận ghi trên báo cáo', '']],
     PQR: [['docNo', 'Số PQR', 'QW-483'], ['date', 'Ngày', 'QW-483'], ['wpsRef', 'WPS/pWPS', 'QW-483'], ['std', 'Tiêu chuẩn', ''], ['society', 'Đăng kiểm chứng kiến', ''], ['grade', 'Cấp thép / mác ống', 'UR W28 §5.2'], ['hardness', 'Độ cứng HV10 lớn nhất', 'UR W28 §4.2.2'], ['processes', 'Quá trình (QW-401)', 'QW-401'], ['specs', 'Mác vật liệu', 'QW-403'], ['pno', 'P-No.', 'QW-403.11'], ['gno', 'Group No.', 'QW-403.5'], ['T', 'Chiều dày mẫu T (mm)', 'QW-451.1'], ['t', 'Chiều dày đắp t (mm)', 'QW-404.30'],
       ['fno', 'F-No.', 'QW-404.4'], ['ano', 'A-No.', 'QW-404.5'], ['sfa', 'SFA', 'QW-404.12'], ['aws', 'AWS class', 'QW-404.12'], ['positions', 'Vị trí hàn', 'QW-405'], ['uphill', 'Hàn đứng lên', 'QW-405.2'], ['preheat', 'Preheat (°C)', 'QW-406.1'], ['interpass', 'Giữa lớp (°C)', 'QW-406.3'], ['pwht', 'PWHT', 'QW-407.1'], ['gas', 'Khí bảo vệ', 'QW-408.2'], ['polarity', 'Dòng/cực', 'QW-409.4'],
       ['amps', 'Dòng điện (A)', 'QW-409'], ['volts', 'Điện áp (V)', 'QW-409'], ['heatInput', 'Nhiệt lượng (kJ/mm)', 'QW-409.1'], ['tensile', 'UTS các mẫu kéo (MPa)', 'QW-153'], ['fracture', 'Vị trí đứt', 'QW-153'], ['bendCount', 'Số mẫu uốn', 'QW-451.1'], ['bendTypes', 'Loại uốn', 'QW-160'], ['impact', 'Có thử va đập', 'QW-170'], ['result', 'Kết luận ghi trên tài liệu', ''], ['signature', 'Có ký xác nhận', 'QW-200.2']],
@@ -239,6 +264,26 @@
       }
     }
 
+    if (type === 'RPT') {
+      const T = norm(ctx.text || ''); const kind = v('kind');
+      need(['docNo', 'lab', 'date', 'result'], 'RV-RPT-REQ');
+      const isNdt = /VT|RT|UT|MT|PT/.test(kind), isLab = /Cơ lý|Hoá/.test(kind);
+      if (isNdt) { if (!v('procNo')) add('error', 'Số quy trình NDT', 'Chưa ghi số quy trình NDT đã được duyệt.', 'RV-RPT-NDT'); if (!v('acceptStd')) add('error', 'Tiêu chuẩn chấp nhận', 'Ô tiêu chuẩn chấp nhận còn trống. Ghi spec dự án / tiêu chuẩn áp dụng.', 'RV-RPT-NDT'); if (!v('personnel')) add('warn', 'Nhân viên NDT', 'Chưa thấy tên và cấp chứng chỉ (ISO 9712 / ASNT, Level 2…) của người thực hiện, người đánh giá.', 'RV-RPT-NDT');
+        if (/24\s*h|24\s*hrs|24\s*giờ|after\s*24/i.test(T) && !/\d{1,2}:\d{2}/.test(T)) add('warn', 'Thời điểm NDT', 'Ghi "sau 24 giờ" nhưng không có giờ hàn xong và giờ kiểm tra để chứng minh.', 'RV-RPT-NDT'); }
+      if (isLab) { if (!v('method') || /^\s*DNV\s*Rules?\s*$/i.test(v('method')) || (/DNV\s*Rules/i.test(T) && !/ISO\s*(?:6892|7438|5173|148|6507|17639|9016)|ASTM\s*(?:A370|E8|E23|E92|E384)/i.test(T))) add('warn', 'Phương pháp thử', 'Chỉ ghi chung (ví dụ "DNV Rules"). Ghi tiêu chuẩn phương pháp cụ thể cho từng phép thử.', 'RV-RPT-METHOD');
+        if (/tensile|kéo/i.test(T) && !/(?:broken|fracture|break)\s*(?:position|location)[^\n]*(?:HAZ|WM|BM|weld|base|parent)/i.test(T) && !/\bHAZ\b|\bBM\b|base metal|parent/i.test(T)) add('warn', 'Vị trí đứt', 'Không thấy vị trí đứt của mẫu kéo ngang ([C.6.3.2] cần biết đứt ở đâu).', 'RV-RPT-REQ', '[C.6.3.2]');
+        if (/hardness|độ cứng/i.test(T) && !/(?:sketch|layout|location|traverse|sơ đồ)/i.test(T)) add('warn', 'Độ cứng', 'Chưa thấy sơ đồ vị trí đo cứng; nên đính kèm sơ đồ và toàn bộ giá trị.', 'RV-RPT-REQ', '[C.6.3.12]');
+        if (/macro/i.test(T) && /slag|xỉ|porosity|rỗ|inclusion/i.test(T) && !/5817/.test(T)) add('warn', 'Macro', 'Có ghi nhận xỉ/rỗ nhưng không nêu căn cứ chấp nhận (ISO 5817 mức C theo [C.6.3.10]).', 'RV-RPT-REQ', '[C.6.3.10]');
+        const ids = all(T, /\b(T\d|B\d|M\d|H\d)\b/g).map(m => m[1]); const tens = (T.match(/tensile test/gi) || []).length; if (tens >= 3 && ids.filter(x => x === 'T1').length >= 3) add('warn', 'Mã mẫu', 'Mã mẫu T1/T2 dùng lại cho nhiều loại thử kéo. Đặt mã riêng (TT, AW, TAW).', 'RV-RPT-REQ');
+        if (/accept/i.test(T) && !/(?:require|min\.?|max\.?|criteria|yêu cầu|≥|>=)/i.test(T)) add('warn', 'Giá trị yêu cầu', 'Chỉ ghi "Accepted", không ghi giá trị yêu cầu để so sánh.', 'RV-RPT-REQ'); }
+      const cc = uniq(all(T, /(?:ID|CCCD|CMND|Stamp)[^\n\d]{0,12}(\d{9,12})\b/gi).map(m => m[1])); if (cc.length) add('error', 'Thông tin cá nhân', `Có ${cc.length} số dạng CMND/CCCD (${cc.map(x => x.slice(0, 3) + '…' + x.slice(-2)).join(', ')}). Thay bằng mã thợ.`, 'RV-RPT-ID');
+      const typos = [['Vissual', 'Visual'], ['Exxamination', 'Examination'], ['TREAMENT', 'TREATMENT'], ['Coper', 'Copper'], ['Depostit', 'Deposit'], ['Specsification', 'Specification'], ["N'A", 'N/A'], ['cofrrect', 'correct'], ['Ammended', 'Amended'], ['Photogragh', 'Photograph'], ['TESTTING', 'TESTING'], ['Manifying', 'Magnifying']].filter(([w]) => new RegExp('\\b' + w.replace("'", "\\'") + '\\b', 'i').test(T));
+      if (typos.length) add('warn', 'Chính tả', typos.map(([a, b]) => `${a} → ${b}`).join('; '), 'RV-RPT-TXT');
+      const xl = uniq(all(T, /#(?:DIV\/0!|REF!|VALUE!|N\/A|NAME\?)/g).map(m => m[0])); if (xl.length) add('error', 'Lỗi bảng tính', 'Còn lỗi công thức ' + xl.join(', ') + '.', 'RV-RPT-TXT');
+      const cities = uniq(all(T, /\b(Ho Chi Minh City|Vung Tau City|Ha Noi|Hai Phong|Da Nang|Ba Ria)\b/gi).map(m => m[1].toLowerCase())); if (/(?:LABORATORY|Phòng thí nghiệm)/i.test(T) && cities.length > 1) add('warn', 'Địa chỉ đơn vị', 'Địa chỉ đơn vị thử ghi không thống nhất giữa các trang (' + cities.join(', ') + ').', 'RV-RPT-TXT');
+      if (/không đạt|reject|\bREJ\b(?!\s*:)/i.test(v('result'))) add('error', 'Kết quả', 'Báo cáo có kết quả không đạt.', 'RV-RPT-REQ');
+      return summarize(out);
+    }
     if (type === 'WPQ' && !special) {
       need(['welder', 'welderId', 'wpsRef', 'date', 'processes', 'positions', 'exam', 'result', 'signature'], 'RV-484');
       if (/không đạt|reject/i.test(v('result'))) add('error', 'Kết quả', 'Có ghi "không đạt/reject" – không cấp chứng chỉ.', 'RV-484', 'QW-304');
