@@ -128,3 +128,32 @@ div.fstep{cursor:default}
 .qzo{display:block;padding:3px 6px;border-radius:6px;cursor:pointer}
 .qzo.qzok{background:#e3f4e6;font-weight:600}
 .qzo.qzbad{background:#fbe4e2;text-decoration:line-through}
+/* Bài giảng */
+.lesson section p,.lesson section li{line-height:1.6}
+.ltoc{margin:4px 0 0;padding-left:20px}
+.callout{border-left:4px solid var(--info);background:rgba(28,93,153,.08);padding:8px 12px;border-radius:6px;margin:10px 0}
+.callout.warnc{border-left-color:var(--wn);background:rgba(179,92,0,.1)}
+.cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.cols3 h3{margin-top:0}
+.lnote{border-left:5px solid var(--ok)}
+.wg{margin:12px 0;padding:10px;border:1px dashed var(--bd);border-radius:10px;background:var(--bg)}
+.wg3d{display:block;width:100%;border-radius:8px;touch-action:none;cursor:grab}
+.wgh{font-size:12px;margin-top:4px}
+.wgsvg{width:100%;max-width:760px;height:auto;display:block;background:var(--card);border-radius:8px}
+.wgrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:start}
+.wgs{display:grid;grid-template-columns:130px 1fr 64px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+.wgs select{grid-column:2/4}
+.psort td{padding:4px 8px}.psort tr.qzok{background:#e3f4e6}.psort tr.qzbad{background:#fbe4e2}
+.hzl li{margin:4px 0}
+.lsrc{font-size:13px}
+.ok{color:var(--ok)}
+@media (max-width:760px){.cols3,.wgrow{grid-template-columns:1fr}.wgs{grid-template-columns:100px 1fr 56px}}
+.cc tr.pick{outline:2px solid var(--info)}.cc tr.qzok{background:#e3f4e6}.cc tr.qzbad{background:#fbe4e2}
+.inp{width:100%}
+.btn.bad{background:#fbe4e2}.lg td,.lg th{font-size:13px}
+.wpsdemo table{margin:6px 0;font-size:13px}.wpsdemo{border:2px solid var(--bd);border-radius:8px;padding:8px;background:var(--card)}
+.wcard{border:2px solid #0A3F89;border-radius:10px;padding:10px;background:var(--card);max-width:640px}.wc-h{font-weight:700;color:#0A3F89;margin-bottom:6px}
+.cc select{max-width:100%}
+.flash{min-height:120px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid var(--bd);border-radius:12px;background:var(--card);cursor:pointer;padding:16px;text-align:center;margin:8px 0}
+.flash .fe{font-size:22px;font-weight:700}.flash .fv{font-size:22px;font-weight:700;color:var(--ok)}
+.ro .btn{text-align:left}
+@media (max-width:760px){.lesson table{display:block;overflow-x:auto;max-width:100%}}
