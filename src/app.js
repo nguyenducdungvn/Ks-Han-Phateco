@@ -897,7 +897,7 @@
   // ---------- Ngữ cảnh màn hình cho "Hỏi Ks Hàn PHATECO" ----------
   function screenContext() {
     const h = location.hash.replace(/^#\/?/, '').split('?')[0]; const [a, b] = h.split('/');
-    const NAMES = { '': 'Tổng quan (dashboard + lưu đồ)', pqr: 'PQR', req: 'Yêu cầu dự án', wps: 'preWPS/WPS', bom: 'Dự toán vật tư', review: 'Xem xét tài liệu', rules: 'Quy tắc kiểm tra', settings: 'Cài đặt', help: 'Hướng dẫn', about: 'Giới thiệu' };
+    const NAMES = { '': 'Tổng quan (dashboard + lưu đồ)', pqr: 'PQR', req: 'Yêu cầu dự án', wps: 'preWPS/WPS', bom: 'Dự toán vật tư', review: 'Xem xét tài liệu', rules: 'Quy tắc kiểm tra', settings: 'Cài đặt', help: 'Hướng dẫn', about: 'Giới thiệu', training: 'Đào tạo giám sát hàn (khung 3 cấp, ôn tập trắc nghiệm)' };
     let out = `Trang đang mở: ${NAMES[a || ''] || a}${b ? ' / ' + b : ''}. Người dùng: ${me().name} (${ROLE[me().role] || me().role}).`;
     const strip = o => { const c = clone(o); delete c.history; delete c.text; delete c.ocr; delete c.ai; return JSON.stringify(c).slice(0, 6000); };
     const rec = a === 'pqr' ? S.pqrs.find(x => x.id === b) : a === 'wps' ? S.wpss.find(x => x.id === b) : a === 'req' ? S.reqs.find(x => x.id === b) : a === 'review' ? (S.reviews || []).find(x => x.id === b) : a === 'bom' ? S.boms.find(x => x.id === b) : null;
@@ -954,7 +954,7 @@
   function render(html) { $('#app').innerHTML = html; document.querySelectorAll('tr.click').forEach(tr => tr.onclick = e => { if (e.target.closest('a,button,input')) return; go(tr.dataset.href); }); }
   function route() {
     const h = location.hash.replace(/^#\/?/, ''); const [path, qs] = h.split('?'); const [a, b] = path.split('/'); const q = new URLSearchParams(qs || '');
-    document.querySelectorAll('#menu a').forEach(x => x.classList.toggle('on', x.getAttribute('href') === '#/' + (a || '')));
+    document.querySelectorAll('#menu a').forEach(x => x.classList.toggle('on', x.getAttribute('href') === '#/' + (a || '') || (a === 'training' && x.getAttribute('href') === '#/training/1')));
     window.scrollTo(0, 0);
     try {
       if (!a) return render(pageHome());
@@ -995,6 +995,7 @@
       if (a === 'rules') { render(pageRules()); return bindRules(); }
       if (a === 'settings') { render(pageSettings()); return bindSettings(); }
       if (a === 'about') return render(pageAbout());
+      if (a === 'training') { render(KSTraining.html(b)); return KSTraining.bind(); }
       if (a === 'help') { render(`<div class="box"><h2 style="margin-top:0">Cài ứng dụng lên điện thoại / máy tính</h2>${installHtml()}<div class="bar"><button class="btn" id="wagain">Xem lại phần chào mừng</button><button class="btn" onclick="KSAsk.open()">💬 Hỏi Ks Hàn PHATECO</button></div></div>` + KSGuide.html({ shared: window.KSCloud && KSCloud.sharedFolder, sharedName: window.KSCloud && KSCloud.sharedName })); bindInstall(); $('#wagain').onclick = () => welcome(true); return; }
       render('<p>Không có trang này.</p>');
     } catch (e) { console.error(e); render(`<div class="err">Lỗi hiển thị: ${esc(e.message)}</div>`); }

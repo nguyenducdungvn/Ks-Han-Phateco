@@ -122,3 +122,9 @@ div.fstep{cursor:default}
 .flad span{border:1px solid var(--bd);border-radius:99px;padding:2px 10px;background:var(--card);font-size:13px}
 .flad i{color:var(--mu);font-style:normal}
 .fproc{margin-top:10px}
+.tmt{margin:0;padding-left:18px}
+.qz li{margin:12px 0}
+.qz p{margin:0 0 4px}
+.qzo{display:block;padding:3px 6px;border-radius:6px;cursor:pointer}
+.qzo.qzok{background:#e3f4e6;font-weight:600}
+.qzo.qzbad{background:#fbe4e2;text-decoration:line-through}

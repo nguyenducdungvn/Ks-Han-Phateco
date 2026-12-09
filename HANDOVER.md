@@ -100,3 +100,9 @@ Dùng trong hạn mức sẵn có của phiên, không mua thêm. Ước tính �
 ## Bản 0.6 (08/12/2026) – Lưu đồ dịch vụ hàn cho khách hàng
 - Tổng quan: thêm serviceFlows() dưới lưu đồ A–C: D. Đánh giá và chứng nhận thợ hàn (11 bước); E. Tư vấn, lập WPS/PQR và giám sát (16 bước); F. Đào tạo thợ hàn (7 bước + lộ trình tư thế 5 bậc 1F → 6G, ký hiệu AWS/ISO 6947, bảng SMAW/MIG-MAG/FCAW/SAW/TIG). Thu gọn bằng <details>. Thêm vai trò "Khách / Đăng kiểm / PTN" (.fstep.ext).
 - Nội dung gốc (bản đầy đủ, có lưu đồ Mermaid và ghi chú tiêu chuẩn) nằm trong kho tri thức trên máy, không đưa lên GitHub. Vai trò, thời lượng là giả định, chờ cập nhật.
+
+## Bản 0.7 (09/12/2026) – Trang Đào tạo giám sát hàn
+- Menu "Đào tạo" (#/training/1..3, src/training.js): khung 3 cấp (đối chiếu CSWIP / AWS / IIW), bảng mô-đun – mục tiêu – chủ đề GS – giờ từng cấp (data/training.js, sinh từ dung_giao_an.py ở kho tri thức trên máy).
+- Ôn tập trắc nghiệm: 600 câu tự soạn (data/quiz.js: Cấp 1 150, Cấp 2 300, Cấp 3 150), lọc theo cấp/chủ đề, xáo câu và phương án, chấm điểm, ngưỡng 70%. Anh Dũng đồng ý công khai đáp án (09/12); đề thi chính thức nên dùng câu riêng.
+- Không đưa lên: giáo án chi tiết (có trích dàn ý CSWIP/IWE), tình huống Cấp 3, đề mẫu, bộ mẫu VT.
+- Cập nhật data/quiz.js khi ngân hàng trên máy đổi: chạy lại đoạn chuyển trong thread (đọc NGAN_HANG_CAU_HOI*.md theo mẫu dòng "N. (GSxx) … A. … B. … C. … D. … — **X**").
