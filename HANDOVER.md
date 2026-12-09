@@ -125,3 +125,9 @@ Dùng trong hạn mức sẵn có của phiên, không mua thêm. Ước tính �
 - Hình/mô phỏng mới: lập ITP (H/W/R/M, dữ liệu `K.ITP`), rà soát hồ sơ bấm đánh dấu sai sót (`doc_review`, dữ liệu `K.REVIEW`: WPS/PQR, báo cáo UT, bộ hồ sơ ống TH-3), chọn phương pháp NDT, bề mặt gãy 3D (dẻo/giòn/mỏi), đường cong chuyển tiếp Charpy, đường cong mỏi S–N dạng IIW, t8/5 và tổ chức HAZ (EN 1011-2 Phụ lục D), hàn khác loại (Cr/Ni tương đương, pha loãng), gia nhiệt theo CET (EN 1011-2 Phụ lục C), đánh giá biểu đồ PWHT (yêu cầu kiểu ASME VIII-1 UCS-56), trình tự hàn tấm có gân, nhật ký thông số lượt hàn, ma trận rủi ro 5×5, xương cá nguyên nhân, viết TQ song ngữ.
 - Số liệu (đường cong, FAT, thành phần, chu kỳ hiệu chuẩn, yêu cầu PWHT, thời lượng/ngưỡng TH-3) là ví dụ/giả định, có ghi trên trang; công thức EN 1011-2, IIW, UCS-56 tóm tắt – cần đối chiếu bản gốc trước khi dùng thật.
 - Kiểm thử: 17 bài hiển thị không lỗi JS, không tràn ngang trên iPhone 13; unit test 61/8/35/9 đạt. SW cache kshan-v16.
+
+## Bản 0.12 (09/12/2026) – Đào tạo thợ hàn
+- Đào tạo › tab "Thợ hàn" (`#/training/T`): 13 mô-đun T.1–T.12 và TH-T theo lưu đồ C (SMAW, MIG/MAG, FCAW, TIG, vận hành SAW; tư thế 1F→6G; bậc 0–4). Khung: `data/training-tho.js`; nội dung: `src/lessons/tho-a.js`, `tho-b.js`; hình mới: `src/lessons/w-tho.js`.
+- Hình/mô phỏng mới: tập kéo đường hàn trên màn hình (chấm điểm tốc độ, độ lệch, khuyết tật), góc que 3D theo 8 tư thế 1F–4G, mài điện cực vonfram (màu ISO 6848), vị trí hàn ống theo giờ đồng hồ 5G/6G, sổ theo dõi tay nghề bậc 0–4 (lưu trên máy, in được). Dùng lại nhiều hình của Cấp 1–3.
+- Thời lượng, góc que, thông số ví dụ và ngưỡng đạt là giả định [GĐ]; bảng phạm vi chiều dày ISO 9606-1, ASME QW-461.9/QW-322.1 tóm tắt – đối chiếu bản gốc.
+- Kiểm thử: 13 bài hiển thị không lỗi JS, không tràn ngang trên iPhone 13; unit test 61/8/35/9 đạt. SW cache kshan-v17.

@@ -66,8 +66,8 @@
     const all = list(cap), i = all.findIndex(x => x.ma === ma), b = all[i];
     if (!b) return '<p>Chưa có bài này.</p>';
     const prev = all[i - 1], next = all[i + 1];
-    const nav = `<div class="bar lnav">${prev ? `<a class="btn" href="#/training/${cap}/${prev.ma}">‹ ${esc(prev.ma)} ${esc(prev.ten)}</a>` : ''}<a class="btn" href="#/training/${cap}">Mục lục Cấp ${cap}</a>${next ? `<a class="btn pri" href="#/training/${cap}/${next.ma}">${esc(next.ma)} ${esc(next.ten)} ›</a>` : ''}</div>`;
-    return `<div class="lesson"><p class="mu"><a href="#/training/${cap}">Đào tạo › Cấp ${cap}</a> › Mô-đun ${esc(b.ma)}</p>
+    const nav = `<div class="bar lnav">${prev ? `<a class="btn" href="#/training/${cap}/${prev.ma}">‹ ${esc(prev.ma)} ${esc(prev.ten)}</a>` : ''}<a class="btn" href="#/training/${cap}">Mục lục ${cap === 'T' ? 'Thợ hàn' : 'Cấp ' + cap}</a>${next ? `<a class="btn pri" href="#/training/${cap}/${next.ma}">${esc(next.ma)} ${esc(next.ten)} ›</a>` : ''}</div>`;
+    return `<div class="lesson"><p class="mu"><a href="#/training/${cap}">Đào tạo › ${cap === 'T' ? 'Thợ hàn' : 'Cấp ' + cap}</a> › Mô-đun ${esc(b.ma)}</p>
       <h1>${esc(b.ma)} – ${esc(b.ten)}</h1>
       <div class="box"><b>Thời lượng:</b> ${esc(b.gio)} giờ<br><b>Sau bài này học viên:</b><ul>${(b.muc_tieu || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       ${b.phan.length > 2 ? `<b>Nội dung:</b><ol class="ltoc">${b.phan.map((p, k) => `<li><a href="javascript:void(0)" data-go="p${k}">${esc(p.h)}</a></li>`).join('')}</ol>` : ''}</div>
