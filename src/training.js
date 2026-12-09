@@ -10,11 +10,12 @@
   ];
   function level(cap) {
     const L = T().levels[cap]; if (!L) return '<p>Không có cấp này.</p>';
+    const nb = window.KSLesson ? KSLesson.list(cap).length : 0;
     const tot = L.mods.reduce((s, m) => s + m.gio, 0);
     return `<div class="box"><h2 style="margin-top:0">${esc(L.ten)}</h2>
-      <p><b>Thời lượng:</b> ${esc(L.gio)} · <b>Gần tương đương:</b> ${esc(L.tuong_duong)}</p>
+      <p><b>Thời lượng:</b> ${esc(L.gio)} · <b>Gần tương đương:</b> ${esc(L.tuong_duong)}</p>${nb ? `<p><a class="btn pri" href="#/training/${cap}/${KSLesson.list(cap)[0].ma}">📖 Vào học bài giảng tương tác (${nb} bài)</a></p>` : ''}
       <div class="scroll"><table><tr><th>Mô-đun</th><th>Nội dung</th><th>Mục tiêu – sau mô-đun học viên</th><th>Chủ đề</th><th>Giờ</th></tr>
-      ${L.mods.map(m => `<tr><td class="nowrap"><b>${esc(m.ma)}</b></td><td>${esc(m.ten)}</td><td><ul class="tmt">${m.mt.map(x => `<li>${esc(x)}</li>`).join('')}</ul></td><td class="mu">${m.gs.map(g => `<span title="${esc(T().gs[g] || '')}">${esc(g)}</span>`).join(', ')}</td><td>${m.gio}</td></tr>`).join('')}
+      ${L.mods.map(m => `<tr><td class="nowrap"><b>${esc(m.ma)}</b></td><td>${esc(m.ten)}${window.KSLesson && KSLesson.has(cap, m.ma) ? `<br><a class="btn sm pri" href="#/training/${cap}/${m.ma}">Học bài ›</a>` : ''}</td><td><ul class="tmt">${m.mt.map(x => `<li>${esc(x)}</li>`).join('')}</ul></td><td class="mu">${m.gs.map(g => `<span title="${esc(T().gs[g] || '')}">${esc(g)}</span>`).join(', ')}</td><td>${m.gio}</td></tr>`).join('')}
       <tr><td></td><td><b>Tổng</b></td><td></td><td></td><td><b>${tot}</b></td></tr></table></div></div>`;
   }
   function html(cap) {

@@ -106,3 +106,10 @@ Dùng trong hạn mức sẵn có của phiên, không mua thêm. Ước tính �
 - Ôn tập trắc nghiệm: 600 câu tự soạn (data/quiz.js: Cấp 1 150, Cấp 2 300, Cấp 3 150), lọc theo cấp/chủ đề, xáo câu và phương án, chấm điểm, ngưỡng 70%. Anh Dũng đồng ý công khai đáp án (09/12); đề thi chính thức nên dùng câu riêng.
 - Không đưa lên: giáo án chi tiết (có trích dàn ý CSWIP/IWE), tình huống Cấp 3, đề mẫu, bộ mẫu VT.
 - Cập nhật data/quiz.js khi ngân hàng trên máy đổi: chạy lại đoạn chuyển trong thread (đọc NGAN_HANG_CAU_HOI*.md theo mẫu dòng "N. (GSxx) … A. … B. … C. … D. … — **X**").
+
+## Bản 0.8 (10/12/2026) – Bài giảng tương tác Cấp 1
+- Đào tạo › Cấp 1 › "Vào học bài giảng tương tác": 14 bài (1.1–1.13 và TH-1), mỗi bài có mục tiêu, nội dung, hình tương tác, ghi nhớ, câu hỏi kiểm tra nhanh tự chấm, nguồn tham khảo. Đường dẫn `#/training/1/<mã>`.
+- Khung: `src/lesson.js` (KSLesson.add / widget / scene3d). Nội dung: `src/lessons/cap1-a..d.js`; hình tương tác: `src/lessons/w-cap1a..e.js`. Thư viện 3D: three.js 0.160 (`lib/three/`, giấy phép MIT), chỉ tải khi trang có hình 3D.
+- Hình 3D: liên kết hàn, tư thế 1F–4F/1G–4G/ống 1G–6G, mẫu khuyết tật bề mặt. Mô phỏng: quá trình hàn động, thông số → mặt cắt + nhiệt đầu vào, giải mã ký hiệu que/dây AWS, đối chiếu chứng chỉ vật liệu, thư viện khuyết tật ISO 6520-1 + mô phỏng nguyên nhân, gia nhiệt và đo nhiệt độ (ISO 13916), thước hàn ảo, điều kiện quan sát (ISO 17637), kiểm hạn hiệu chuẩn, đối chiếu WPS minh hoạ, phạm vi chứng chỉ thợ (ASME IX), PT 6 bước, MT hướng từ trường, UT đầu dò góc + A-scan, đọc phim RT, trình tự sửa chữa, khoét bỏ khuyết tật, thẻ từ vựng Anh–Việt (74 từ), câu báo cáo song ngữ, bài kiểm tra VT ảo có chấm điểm và in báo cáo.
+- Mô phỏng là giản lược để học nguyên lý, không dùng tính toán thật. WPS, chứng chỉ thợ, tiêu chí trong bài tập là minh hoạ/giả định, có ghi rõ trên trang. Trị số ISO 13916, ISO 17637 tóm tắt từ bản tiêu chuẩn đã nêu; cần kỹ sư đối chiếu bản hiện hành trước khi dùng trong quy trình.
+- Kiểm thử: 14 bài hiển thị không lỗi JS (Playwright, có WebGL phần mềm), không tràn ngang trên iPhone 13; unit test 61/8/35/9 đạt. SW cache kshan-v13.

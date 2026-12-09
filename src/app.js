@@ -995,7 +995,7 @@
       if (a === 'rules') { render(pageRules()); return bindRules(); }
       if (a === 'settings') { render(pageSettings()); return bindSettings(); }
       if (a === 'about') return render(pageAbout());
-      if (a === 'training') { render(KSTraining.html(b)); return KSTraining.bind(); }
+      if (a === 'training') { const c = path.split('/')[2]; if (c) { render(KSLesson.page(b, decodeURIComponent(c))); return KSLesson.bind(document.getElementById('app')); } render(KSTraining.html(b)); return KSTraining.bind(); }
       if (a === 'help') { render(`<div class="box"><h2 style="margin-top:0">Cài ứng dụng lên điện thoại / máy tính</h2>${installHtml()}<div class="bar"><button class="btn" id="wagain">Xem lại phần chào mừng</button><button class="btn" onclick="KSAsk.open()">💬 Hỏi Ks Hàn PHATECO</button></div></div>` + KSGuide.html({ shared: window.KSCloud && KSCloud.sharedFolder, sharedName: window.KSCloud && KSCloud.sharedName })); bindInstall(); $('#wagain').onclick = () => welcome(true); return; }
       render('<p>Không có trang này.</p>');
     } catch (e) { console.error(e); render(`<div class="err">Lỗi hiển thị: ${esc(e.message)}</div>`); }
